@@ -1,0 +1,43 @@
+% Fig. 3(b): Phase II -- on-device inference.
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  component/.style={draw, line width=0.45pt, align=center,
+    inner sep=2pt, minimum height=0.65cm},
+  arrow/.style={->, >=latex, line width=0.55pt},
+  boundary/.style={draw=black!60, dashed, line width=0.45pt},
+  annot/.style={font=\sffamily\tiny, align=center, inner sep=1pt, fill=white}
+]
+  \node[font=\sffamily\scriptsize\bfseries] at (2.80,4.90)
+    {Android device};
+  \draw[boundary] (0.0,3.00) -- (5.75,3.00);
+  \draw[boundary] (0.0,0.92) -- (5.75,0.92);
+  \node[anchor=west,font=\sffamily\tiny\bfseries,fill=white,inner sep=1pt]
+    at (0.0,4.55) {User Space};
+  \node[anchor=west,font=\sffamily\tiny\bfseries,fill=white,inner sep=1pt]
+    at (0.0,0.65) {Kernel Space};
+
+  \node[component,minimum width=1.35cm] (model) at (0.93,3.93)
+    {TFLite\\Model};
+  \node[component,minimum width=2.48cm] (daemon) at (3.91,3.93)
+    {RL Inference\\Daemon};
+  \draw[arrow] (model.east) -- (daemon.west);
+
+  % Both structures live in the eBPF map interface.
+  \draw[line width=0.45pt] (0.35,1.16) rectangle (5.40,2.73);
+  \node[font=\sffamily\scriptsize\bfseries] at (2.875,2.49) {eBPF Map};
+  \node[component,minimum width=1.92cm] (buf) at (1.62,1.82)
+    {RL Experience\\Buffer};
+  \node[component,minimum width=1.92cm] (table) at (4.12,1.82)
+    {Policy Table};
+  \node[component,minimum width=2.7cm,minimum height=0.60cm]
+    (sched) at (2.875,0.05) {SchedExt Scheduler};
+
+  \draw[arrow] (buf.north) -- (1.62,3.35) -|
+    node[pos=0.25,above,annot] {SAR} ([xshift=-5mm]daemon.south);
+  \draw[arrow] ([xshift=5mm]daemon.south) -- (4.41,3.35) -|
+    node[pos=0.25,above,annot] {Policy update} (table.north);
+  \draw[arrow] ([xshift=-8mm]sched.north) -- (2.075,1.04) -|
+    node[pos=0.25,below,annot] {SAR} (buf.south);
+  \draw[arrow] (table.south) -- (4.12,1.04) -|
+    node[pos=0.25,below,annot] {Task slice} ([xshift=8mm]sched.north);
+\end{tikzpicture}

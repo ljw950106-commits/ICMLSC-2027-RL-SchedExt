@@ -179,7 +179,7 @@ $\mathcal{P}^{(e)}$ shrinks and $r_t \in (0,1]$ increases.
 
 \begin{figure}
     \centering
-    \includegraphics[width=1\linewidth]{Figure/SystemDesign.png}
+    \includegraphics[width=0.69\linewidth,height=0.37\textheight,keepaspectratio]{Figure/SystemDesign.png}
     \caption{System design of RL-SchedExt}
     \label{fig:architecture}
 
@@ -334,13 +334,13 @@ The implementation of RL-SchedExt operates in a decoupled architecture, split in
   \subfloat[Phase I: Asynchronous Training\label{fig:implement1}]{%
     \begin{minipage}[b]{0.48\linewidth}
       \centering
-      \includegraphics[width=\linewidth]{Figure/training_inference_implement1.png}%
+      \resizebox{\linewidth}{!}{\input{Figure/phase1_training.tex}}%
     \end{minipage}}%
   \hfill
   \subfloat[Phase II: On-device Inference\label{fig:implement2}]{%
     \begin{minipage}[b]{0.48\linewidth}
       \centering
-      \includegraphics[width=\linewidth]{Figure/training_inference_implement2.png}%
+      \resizebox{\linewidth}{!}{\input{Figure/phase2_inference.tex}}%
     \end{minipage}}
   \caption{System implementation details. (a) Workflow of the asynchronous RL training pipeline on the Linux server, and (b) architecture of the on-device inference daemon in Android user space.}
   \label{fig:system-implementation}
@@ -355,7 +355,7 @@ The implementation of RL-SchedExt operates in a decoupled architecture, split in
 \subsection{Phase I: eBPF-driven Kernel Snapshot Collection and Server RL Training}
 \begin{figure}
     \centering
-    \includegraphics[width=1\linewidth]{Figure/ExperienceCollectionWorkflow.png}
+    \includegraphics[width=0.78\linewidth,height=0.40\textheight,keepaspectratio]{Figure/ExperienceCollectionWorkflow.png}
     \caption{Workflow of State, Action, and Reward (SAR) collection via SchedExt event hooks in the kernel space.}
     \label{fig:workflow}
 \end{figure}

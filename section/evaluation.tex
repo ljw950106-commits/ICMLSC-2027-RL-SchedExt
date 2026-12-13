@@ -63,7 +63,7 @@
 
 \newcommand{\sweepcell}[2]{%
   \subfloat[#1 latency (#2)\label{fig:sweep-#1-#2}]{%
-    \begin{minipage}[b]{0.48\linewidth}
+    \begin{minipage}[b]{0.40\linewidth}
       \centering
       \resizebox{\linewidth}{!}{\input{plot/cfs_schbench_sweep_#1_#2.tex}}%
     \end{minipage}}%
@@ -135,11 +135,11 @@ The smooth convergence without oscillation also indicates that the proposed 6-by
 
 \begin{figure}[tbp]
   \centering
-  \sweepcell{wakeup}{p50}\hfill
-  \sweepcell{wakeup}{p99}\par\medskip
-  \sweepcell{request}{p50}\hfill
-  \sweepcell{request}{p99}\par\medskip
-  \resizebox{0.9\linewidth}{!}{%
+  \sweepcell{wakeup}{p50}\hspace{0.025\linewidth}%
+  \sweepcell{wakeup}{p99}\par\smallskip
+  \sweepcell{request}{p50}\hspace{0.025\linewidth}%
+  \sweepcell{request}{p99}\par\smallskip
+  \resizebox{0.74\linewidth}{!}{%
     \input{plot/cfs_schbench_sweep_legend.tex}%
   }
   \caption{Request Latency under varying number of threads}

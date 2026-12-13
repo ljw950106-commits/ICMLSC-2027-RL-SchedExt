@@ -1,0 +1,45 @@
+% Fig. 3(a): Phase I -- asynchronous training.
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  component/.style={draw, line width=0.45pt, align=center,
+    inner sep=2pt, minimum width=2.05cm, minimum height=0.65cm},
+  arrow/.style={->, >=latex, line width=0.55pt},
+  boundary/.style={draw=black!60, dashed, line width=0.45pt},
+  annot/.style={font=\sffamily\tiny, align=center, inner sep=1pt, fill=white}
+]
+  % Two execution domains, separated by the ADB interface.
+  \draw[boundary] (2.92,0.0) -- (2.92,5.0);
+  \node[font=\sffamily\scriptsize\bfseries,align=center] at (1.12,4.90)
+    {Linux server};
+  \node[font=\sffamily\scriptsize\bfseries,align=center] at (4.72,4.90)
+    {Android device};
+  \node[annot] at (2.92,4.90) {ADB};
+
+  \node[component] (gate) at (1.12,4.08)
+    {Transition Gate\\(confidence)};
+  \node[component,minimum height=1.06cm] (q) at (1.12,2.79)
+    {Contextual Q-Network\\[-1pt]
+     {\tiny Concat $\to$ Linear $\to$ ReLU}\\[-1pt]
+     {\tiny Linear $\to$ ReLU $\to$ Linear}};
+  \node[component] (tpsb) at (1.12,1.38)
+    {TPSB\\Policy Exploration};
+
+  \node[component] (user) at (4.72,4.08)
+    {User Space\\TFLite model};
+  \node[component,minimum height=0.97cm] (map) at (4.72,1.38)
+    {eBPF Map\\{\tiny Experience Buffer}\\{\tiny Policy Table}};
+  \node[component,minimum height=0.60cm] (sched) at (4.72,0.05)
+    {SchedExt Scheduler};
+
+  \draw[arrow] (tpsb.north) -- node[right,annot] {Delayed\\shadowing} (q.south);
+  \draw[arrow] (q.north) -- (gate.south);
+  \draw[arrow] (gate.east) -- node[above,annot] {TFLite\\model} (user.west);
+  \draw[arrow] ([yshift=1.9mm]map.west) --
+    node[above,annot] {SAR} ([yshift=1.9mm]tpsb.east);
+  \draw[arrow] ([yshift=-1.9mm]tpsb.east) --
+    node[below,annot] {Policy\\table} ([yshift=-1.9mm]map.west);
+  \draw[arrow] ([xshift=-4mm]sched.north) --
+    node[left,annot] {SAR} ([xshift=-4mm]map.south);
+  \draw[arrow] ([xshift=4mm]map.south) --
+    node[right,annot] {Slice} ([xshift=4mm]sched.north);
+\end{tikzpicture}
