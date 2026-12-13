@@ -2,33 +2,33 @@
 \begin{tikzpicture}[
   font=\sffamily\scriptsize,
   component/.style={draw, line width=0.45pt, align=center,
-    inner sep=2pt, minimum width=2.05cm, minimum height=0.65cm},
+    inner sep=0pt, text width=2.35cm, minimum width=2.35cm, minimum height=0.94cm},
   arrow/.style={->, >=latex, line width=0.55pt},
   boundary/.style={draw=black!60, dashed, line width=0.45pt},
   annot/.style={font=\sffamily\tiny, align=center, inner sep=1pt, fill=white}
 ]
   % Two execution domains, separated by the ADB interface.
-  \draw[boundary] (2.92,0.0) -- (2.92,5.0);
-  \node[font=\sffamily\scriptsize\bfseries,align=center] at (1.12,4.90)
+  \draw[boundary] (3.10,0.0) -- (3.10,5.0);
+  \node[font=\sffamily\scriptsize\bfseries,align=center] at (1.30,5.00)
     {Linux server};
-  \node[font=\sffamily\scriptsize\bfseries,align=center] at (4.72,4.90)
+  \node[font=\sffamily\scriptsize\bfseries,align=center] at (4.90,5.00)
     {Android device};
-  \node[annot] at (2.92,4.90) {ADB};
+  \node[annot] at (3.10,5.00) {ADB};
 
-  \node[component] (gate) at (1.12,4.08)
+  \node[component] (gate) at (1.30,4.08)
     {Transition Gate\\(confidence)};
-  \node[component,minimum height=1.06cm] (q) at (1.12,2.79)
+  \node[component] (q) at (1.30,2.72)
     {Contextual Q-Network\\[-1pt]
      {\tiny Concat $\to$ Linear $\to$ ReLU}\\[-1pt]
      {\tiny Linear $\to$ ReLU $\to$ Linear}};
-  \node[component] (tpsb) at (1.12,1.38)
+  \node[component] (tpsb) at (1.30,1.25)
     {TPSB\\Policy Exploration};
 
-  \node[component] (user) at (4.72,4.08)
+  \node[component] (user) at (4.90,4.08)
     {User Space\\TFLite model};
-  \node[component,minimum height=0.97cm] (map) at (4.72,1.38)
+  \node[component] (map) at (4.90,1.25)
     {eBPF Map\\{\tiny Experience Buffer}\\{\tiny Policy Table}};
-  \node[component,minimum height=0.60cm] (sched) at (4.72,0.05)
+  \node[component] (sched) at (4.90,-0.25)
     {SchedExt Scheduler};
 
   \draw[arrow] (tpsb.north) -- node[right,annot] {Delayed\\shadowing} (q.south);
@@ -42,4 +42,6 @@
     node[left,annot] {SAR} ([xshift=-4mm]map.south);
   \draw[arrow] ([xshift=4mm]map.south) --
     node[right,annot] {Slice} ([xshift=4mm]sched.north);
+\pgfresetboundingbox
+\path[use as bounding box] (-0.05,-0.80) rectangle (6.25,5.22);
 \end{tikzpicture}

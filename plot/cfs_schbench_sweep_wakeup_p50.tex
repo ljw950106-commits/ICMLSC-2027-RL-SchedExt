@@ -17,4 +17,8 @@
 \addplot[ybar, bar width=8pt, fill=green!50!black, fill opacity=0.30, draw=none]
   coordinates { (8,29.0) (16,94.7) (24,59.7) (32,71.6) };
 \end{axis}
+% Equal physical axis size and equal total canvas for all four panels.
+\pgfresetboundingbox
+\path[use as bounding box] ([xshift=-1.12cm,yshift=-0.82cm]main.south west)
+  rectangle ([xshift=1.30cm,yshift=0.12cm]main.north east);
 \end{tikzpicture}
