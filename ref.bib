@@ -85,6 +85,7 @@
   booktitle = {Proceedings of the ACM SIGOPS 28th Symposium on Operating Systems Principles (SOSP)},
   pages     = {588--604},
   year      = {2021},
+  doi       = {10.1145/3477132.3483542},
 %  doi       = {10.1145/3477132.3483542}
 }
 
@@ -94,6 +95,7 @@
   booktitle = {Proceedings of the 28th ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
   pages     = {194--207},
   year      = {2023},
+  doi       = {10.1145/3582016.3582054},
 %  doi       = {10.1145/3582016.3582054}
 }
 
@@ -103,6 +105,7 @@
   booktitle = {Proceedings of the Nineteenth European Conference on Computer Systems (EuroSys)},
   pages     = {962--980},
   year      = {2024},
+  doi       = {10.1145/3627703.3629569},
 %  doi       = {10.1145/3627703.3629569}
 }
 
@@ -114,7 +117,7 @@ year = {}
 }
 
 
-https://sched-ext.com/
+
 @misc{schedext,
 title = {sched\_ext},
 url = {https://sched-ext.com/},
@@ -154,10 +157,11 @@ year = {}
 
 @inproceedings{seo2025sched,
   title     = {{SCHED}: Safe {CPU} Scheduling Framework with Reinforcement Learning and Decision Trees for Autonomous Vehicles},
-  author    = {Seo, Dongjoo and Sung, Changhoon and Chen, Ping-Xiang and Donyanavard, Bryan},
-  booktitle = {2025 IEEE 28th International Conference on Intelligent Transportation Systems (ITSC)},
+  author    = {Seo, Dongjoo and Sung, Changhoon and Chen, Ping-Xiang and Donyanavard, Bryan and Dutt, Nikil D.},
+  booktitle = {2025 IEEE 101st Vehicular Technology Conference (VTC2025-Spring)},
+  pages     = {1--5},
   year      = {2025},
-  doi       = {10.1109/ITSC61884.2025.11174897}
+  doi       = {10.1109/VTC2025-SPRING65109.2025.11174897}
 }
 
 @article{wang2025mixtureschedulers,
@@ -185,22 +189,7 @@ year = {}
   doi       = {10.1145/3570361.3592524}
 }
 
-@inproceedings{bouron2018battle,
-  title     = {The Battle of the Schedulers: {FreeBSD} {ULE} vs. {Linux} {CFS}},
-  author    = {Bouron, Justinien and Chevalley, Sebastien and Lepers, Baptiste and Zwaenepoel, Willy and Gouicem, Redha and Lawall, Julia and Muller, Gilles and Sopena, Julien},
-  booktitle = {2018 USENIX Annual Technical Conference (USENIX ATC 18)},
-  pages     = {85--96},
-  year      = {2018}
-}
 
-@inproceedings{humphries2021ghost,
-  title     = {{ghOSt}: Fast \& Flexible User-Space Delegation of {Linux} Scheduling},
-  author    = {Humphries, Jack Tigar and Natu, Neel and Chaugule, Ashwin and Weisse, Ofir and Rhoden, Barret and Don, Josh and Rizzo, Luigi and Rombakh, Oleg and Turner, Paul and Kozyrakis, Christos},
-  booktitle = {Proceedings of the ACM SIGOPS 28th Symposium on Operating Systems Principles (SOSP)},
-  pages     = {588--604},
-  year      = {2021},
-  doi       = {10.1145/3477132.3483542}
-}
 
 @misc{schedext2024doc,
   title        = {Extensible Scheduler Class},
@@ -278,7 +267,7 @@ year = {}
    booktitle={1998 IEEE Aerospace Conference Proceedings (Cat. No.98TH8339)},
    publisher={IEEE},
    author={Audsley, N.C. and Burke, M.},
-   pages={43–60},
+   pages = {43--60},
    collection={AERO-98} }
 
 @misc{lim2021loadbalancingimprovinguserresponsiveness,
@@ -301,7 +290,7 @@ address = {New York, NY, USA},
 url = {https://doi.org/10.1145/3694715.3695973},
 doi = {10.1145/3694715.3695973},
 booktitle = {Proceedings of the ACM SIGOPS 30th Symposium on Operating Systems Principles},
-pages = {265–279},
+pages = {265--279},
 numpages = {15},
 keywords = {operating systems, scheduling, user interrupts},
 location = {Austin, TX, USA},
@@ -316,4 +305,33 @@ series = {SOSP '24}
       archivePrefix={arXiv},
       primaryClass={cs.OS},
       url={https://arxiv.org/abs/2410.00026}, 
+}
+
+@inproceedings{li2010contextualbandit,
+  title     = {A Contextual-Bandit Approach to Personalized News Article Recommendation},
+  author    = {Li, Lihong and Chu, Wei and Langford, John and Schapire, Robert E.},
+  booktitle = {Proceedings of the 19th International Conference on World Wide Web (WWW)},
+  pages     = {661--670},
+  year      = {2010},
+  doi       = {10.1145/1772690.1772758}
+}
+
+@misc{hinton2015distilling,
+  title     = {Distilling the Knowledge in a Neural Network},
+  author    = {Hinton, Geoffrey and Vinyals, Oriol and Dean, Jeff},
+  year      = {2015},
+  howpublished = {NIPS Deep Learning and Representation Learning Workshop},
+  url       = {https://arxiv.org/abs/1503.02531}
+}
+
+@misc{linuxbpfringbuf,
+  title     = {{BPF} Ring Buffer},
+  howpublished = {Linux Kernel Documentation},
+  url       = {https://docs.kernel.org/6.6/bpf/ringbuf.html}
+}
+
+@misc{linuxbpfhash,
+  title     = {{BPF\_MAP\_TYPE\_HASH}, with {PERCPU} and {LRU} Variants},
+  howpublished = {Linux Kernel Documentation},
+  url       = {https://docs.kernel.org/6.12/bpf/map_hash.html}
 }

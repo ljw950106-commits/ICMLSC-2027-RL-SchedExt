@@ -273,7 +273,7 @@ Host-Device Communication을 통해 주기적으로 송수신되는 file들은 �
 
 \subsubsection{User--Kernel Communication via eBPF Maps}
 For high-speed communication between user space and kernel space within the
-Android system, we employ eBPF maps. By passing data through a shared-memory
+Android system, we employ eBPF maps~\cite{linuxbpfringbuf,linuxbpfhash}. By passing data through a shared-memory
 mechanism, this approach fundamentally suppresses frequent system calls and
 dramatically reduces context-switching overhead, thereby minimizing the
 adverse impact of scheduling decisions on system performance. Within the
@@ -469,7 +469,7 @@ Fig.~\ref{fig:workflow}).
 \end{algorithm}
 
 \subsubsection{Delayed Contextual Model Shadowing \& Architecture} 
-Our system adopts an asynchronous knowledge distillation architecture that utilizes TPSB as the teacher model and a Contextual Bandit Policy Network as the student model. While the tabular teacher model is constrained by its inability to handle unseen indices or exploit feature similarities, the Contextual Bandit Policy Network compensates for these limitations by enabling immediate generalization inference based on state similarities. To realize this design, our network architecture comprises a 17-dimensional continuous state vector branch and a discrete field embedding branch. These two branches are concatenated and processed through a multi-layer perceptron (MLP) with two 128-dimensional hidden layers, ultimately outputting predicted action values for each of the 20 discrete time-slice actions.
+Our system adopts an asynchronous knowledge distillation architecture~\cite{hinton2015distilling} that utilizes TPSB as the teacher model and a Contextual Bandit Policy Network as the student model. While the tabular teacher model is constrained by its inability to handle unseen indices or exploit feature similarities, the Contextual Bandit Policy Network compensates for these limitations by enabling immediate generalization inference based on state similarities. To realize this design, our network architecture comprises a 17-dimensional continuous state vector branch and a discrete field embedding branch. These two branches are concatenated and processed through a multi-layer perceptron (MLP) with two 128-dimensional hidden layers, ultimately outputting predicted action values for each of the 20 discrete time-slice actions.
 
 \subsubsection{Transition Gate: Confidence \& Global Evaluation}
 Upon completing model training, a progressive handover of deployment authority from TPSB to the neural network model is performed. The Transition Gate delegates authority only for a specific index when its accumulated data is sufficient and the action-value margin between the top actions is clear; otherwise, indices below the confidence threshold maintain the $\pi_{tpsb}$ safety net. At the end of each round, the system evaluates the device's global $p99$ latency and the model's control coverage. If the model satisfies the target latency and the coverage exceeds a predefined threshold, the pipeline terminates TPSB-centered exploration and switches to the Full Inference Mode to deploy the Contextual Bandit Network policy.

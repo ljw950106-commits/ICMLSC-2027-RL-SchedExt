@@ -1,6 +1,6 @@
 \section{Introduction}
 \subsection{CFS }
-Modern Android systems execute heterogeneous workloads, including interactive applications, multimedia processing, and background services, all competing for CPU resources. The Linux Completely Fair Scheduler (CFS), which relies on static time-slice allocation, cannot adapt to rapidly changing workload characteristics and therefore faces an inherent trade-off between responsiveness and throughput: shorter slices improve responsiveness at the cost of increased scheduling overhead, whereas longer slices improve throughput but delay interactive tasks\cite{shabtai2009googleandroidstateoftheartreview}.
+Modern Android systems execute heterogeneous workloads, including interactive applications, multimedia processing, and background services, all competing for CPU resources. The Linux Completely Fair Scheduler (CFS) distributes CPU time according to virtual runtime~\cite{cfs2024doc}. A fixed time-slice configuration faces a trade-off between responsiveness and throughput: shorter slices can improve responsiveness at the cost of increased scheduling overhead, whereas longer slices can improve throughput but delay interactive tasks.
 
 To characterize this trade-off, we evaluated CFS using Schbench~\cite{schbench} on a Pixel 9 Pro XL with two time-slice configurations (3 ms and 24 ms) under configurable Android-like workloads (Fig.~\ref{fig:latency_results}). We report wake-up latency, which reflects scheduling responsiveness, and request latency, which captures end-to-end processing efficiency\cite{lim2021loadbalancingimprovinguserresponsiveness}~\cite{10.1145/3694715.3695973}.
 
@@ -30,7 +30,7 @@ produced a SLO violation
 in which the tail wake-up latency (p90,p99,p99.9) exceeded the high-refresh-rate deadline of mobile displays (8.33 ms). The short 3 ms slice, by contrast, guaranteed responsiveness but degraded p99 and p99.9 request latency by more than 70\%, owing to frequent preemption and cache pollution. 
 We confirmed that, under a static regime, the two metrics 
 cannot be improved simultaneously. 
-To address this limitation, we propose RL-SchedExt, an RL-driven scheduler built on Linux SchedExt. The scheduler performs lightweight O(1) policy lookups in the kernel while offloading policy inference to user space through eBPF, thereby eliminating inference overhead from the scheduling critical path\cite{gbadamosi2024ebpfruntimelinuxkernel}. A Contextual Bandit policy dynamically selects task-specific time slices according to runtime system state, enabling both low-latency interactive scheduling and efficient execution of compute-intensive workloads.
+To address this limitation, we propose RL-SchedExt, an RL-driven scheduler built on Linux SchedExt~\cite{schedext2024doc}. The scheduler performs lightweight O(1) policy lookups in the kernel while offloading policy inference to user space through eBPF, thereby eliminating inference overhead from the scheduling critical path\cite{gbadamosi2024ebpfruntimelinuxkernel}. A Contextual Bandit policy~\cite{li2010contextualbandit} dynamically selects task-specific time slices according to runtime system state, enabling both low-latency interactive scheduling and efficient execution of compute-intensive workloads.
 
 \begin{figure}[tb]
   \centering

@@ -71,7 +71,7 @@
 \subsection{Experiment Setup}
 We evaluated RL-SchedExt on a Google Pixel 9 Pro XL (Google Tensor G4) running AOSP Android 15 (android-15.0.0\_r36). The target platform uses Linux kernel 6.1 with SchedExt backported from Linux 6.12. To isolate scheduler behavior from hardware frequency scaling, all CPU cores were fixed at their maximum frequency by disabling DVFS.
 
-We used Schbench to evaluate scheduling performance under progressively increasing system contention by varying the number of worker threads. RL-SchedExt was compared against two baselines: the stock Linux Completely Fair Scheduler (CFS) and scx\_simple, the reference SchedExt scheduler.
+We used Schbench~\cite{schbench} to evaluate scheduling performance under progressively increasing system contention by varying the number of worker threads. RL-SchedExt was compared against two baselines: the stock Linux Completely Fair Scheduler (CFS) and scx\_simple, the reference SchedExt scheduler.
 \begin{comment}
     
 
