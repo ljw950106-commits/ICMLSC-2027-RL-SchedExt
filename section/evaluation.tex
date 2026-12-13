@@ -87,7 +87,7 @@ We used Schbench to evaluate scheduling performance under progressively increasi
 본 연구는 제안 아키텍처의 상대적 효율성을 검증하기 위해 두 가지 대조군을 설정한다. 첫 번째 베이스라인은 상용 안드로이드 15의 표준 스케줄러인 CFS(Completely Fair Scheduler)로, 산업계의 기준점 역할을 수행한다. 두 번째는 SchedExt 프레임워크의 가상 큐 기반 기본 스케줄러 원형인 \texttt{scx\_simple}로, 제안 스케줄러의 설계 및 구현 베이스라인이 된다. 성능 평가는 DVFS(Dynamic Voltage and Frequency Scaling)로 인한 주파수 변동 간섭을 마스킹하고자 하드웨어 전력 정책을 Performance Mode로 제어하여 최고 클럭으로 고정한 통제 환경에서 수행된다.
 \end{comment}
 \subsection{Microbenchmark}
-\begin{figure}[t]
+\begin{figure}[tb]
   \centering
   \subfloat[Request latency (p99)\label{fig:tpsb-req-p99}]{%
     \begin{minipage}[b]{\linewidth}
@@ -131,7 +131,7 @@ Fig.~\ref{fig:tpsb-eval-p99} shows the convergence of the asynchronous training 
 
 The smooth convergence without oscillation also indicates that the proposed 6-byte policy encoding preserves sufficient scheduling information despite compressing the 17-dimensional state representation, suggesting that state aliasing has little practical impact.
 
-\begin{figure}[tbp]
+\begin{figure}[tb]
   \centering
   \sweepcell{wakeup}{p50}\hfill
   \sweepcell{wakeup}{p99}\par\smallskip

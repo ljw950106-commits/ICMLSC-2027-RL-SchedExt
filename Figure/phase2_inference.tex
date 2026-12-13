@@ -32,14 +32,25 @@
   \node[component]
     (sched) at (3.10,-0.25) {SchedExt Scheduler};
 
-  \draw[arrow] (buf.north) -- (1.60,3.35) -|
-    node[pos=0.25,above,annot] {SAR} ([xshift=-5mm]daemon.south);
-  \draw[arrow] ([xshift=5mm]daemon.south) -- (5.40,3.35) -|
-    node[pos=0.25,above,annot] {Policy update} (table.north);
-  \draw[arrow] ([xshift=-8mm]sched.north) -- (2.30,0.66) -|
-    node[pos=0.25,above,annot] {SAR} (buf.south);
-  \draw[arrow] (table.south) -- (4.60,0.66) -|
-    node[pos=0.25,below,annot] {Task slice} ([xshift=8mm]sched.north);
+  % Draw continuous paths first; labels must never mask the arrows.
+  \draw[arrow] (buf.north) -- (1.60,3.34) -- (4.05,3.34)
+    -- ([xshift=-8.5mm]daemon.south);
+  \node[font=\sffamily\tiny,anchor=south,inner sep=1pt]
+    at (2.82,3.34) {SAR};
+
+  \draw[arrow] ([xshift=2mm]daemon.south)
+    -- ([xshift=5mm]table.north);
+  \node[font=\sffamily\tiny,anchor=west,align=left,inner sep=1pt]
+    at (5.10,3.30) {Policy\\update};
+
+  \draw[arrow] ([xshift=-8.5mm]sched.north)
+    -- ([xshift=6.5mm]buf.south);
+  \node[font=\sffamily\tiny,anchor=east,inner sep=1pt]
+    at (2.25,0.55) {SAR};
+  \draw[arrow] ([xshift=-6.5mm]table.south)
+    -- ([xshift=8.5mm]sched.north);
+  \node[font=\sffamily\tiny,anchor=west,inner sep=1pt]
+    at (3.95,0.55) {Task slice};
 \pgfresetboundingbox
 \path[use as bounding box] (-0.05,-0.80) rectangle (6.25,5.22);
 \end{tikzpicture}

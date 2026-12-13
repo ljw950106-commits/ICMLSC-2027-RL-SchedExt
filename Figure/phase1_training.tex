@@ -31,7 +31,9 @@
   \node[component] (sched) at (4.90,-0.25)
     {SchedExt Scheduler};
 
-  \draw[arrow] (tpsb.north) -- node[right,annot] {Delayed\\shadowing} (q.south);
+  \draw[arrow] (tpsb.north) -- (q.south);
+  \node[font=\sffamily\tiny,anchor=west,inner sep=0pt] at (1.40,1.91)
+    {Delayed shadowing};
   \draw[arrow] (q.north) -- (gate.south);
   \draw[arrow] (gate.east) -- node[above,annot] {TFLite\\model} (user.west);
   \draw[arrow] ([yshift=1.9mm]map.west) --

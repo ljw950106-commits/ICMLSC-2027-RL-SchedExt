@@ -8,7 +8,18 @@
 
 \subsection{Reinforcement Learning Formulation}
 
-\begin{table}[!t]
+
+\begin{comment}
+\subsubsection{State Space.} 상태 공간은 총 17차원의 고차원 복합 상태 벡터 $S= [S_1,\ldots,S_{17}]$로 구성된다. 17차원의 상태 벡터는 커널 스케줄러가 Task time slice를 결정할 시점에서 관측할 수 있는 metadata들을 포함한다. RL Agent는 17차원 State vector를 입력받아 time slice를 결정하는 정책을 학습하며, 17차원의 학습된 정책은 State의 특성적 유사성에 따라 6byte의 Policy Index로 encoding된다. Encoding된 Policy Index는 eBPF map의 Policy Table에 저장된다. 
+% Android Kernel은 Task time slice를 결정할 때마다 Policy Table을 접근하여 O(1) lookup을 수행하여 slice값을 결정한다. 본 연구는 이러한 하이브리드 비동기 제어 구조 및 $O(1)$ 맵 lookup 기법을 통해, 커널 내 RL 기반 추론이 가질 수 있는 제어 오버헤드와 지연시간 문제를 원천적으로 해결하였다.
+Table.~\ref{tab:wake-key-full}는 17차원 state vector($S$)의 각 feature가 6-byte Policy Index 내에서 차지하는 byte offset과 bit position을 정리한 것이다. 
+17차원 State feature는 의미적 유사성에 따라 6개의 byte 단위 필드로 그룹화된다.
+\end{comment}
+
+\subsubsection{State Space.} The state space is a high-dimensional, composite state vector $S = [S_1, \ldots, S_{17}]$ of 17 dimensions. The RL agent observes a 17-dimensional scheduler state and encodes it into a compact 6-byte policy index for O(1) lookup through an eBPF map (Table~\ref{tab:wake-key-full})
+Table~\ref{tab:wake-key-full} summarizes the byte offset and bit position that each feature of the 17-dimensional state vector occupies within the 6-byte policy index. The 17 state features are grouped into six byte-wide fields according to their semantic similarity.
+
+\begin{table}[!tb]
   \centering
   \caption{
 Per-state feature and definition of the state space. Each
@@ -18,9 +29,9 @@ dimension $S_1, \dots, S_{17}$ of the state space is encoded into a 6-byte
   \label{tab:wake-key-full}
   \small
   \setlength{\tabcolsep}{2.5pt}
-  \begin{tabularx}{\linewidth}{@{}ccc>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}X@{}}
+  \begin{tabularx}{\linewidth}{@{}ccc>{\raggedright\arraybackslash}p{1.72cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
-    $\mathrm{policy\_index}[i]$ & State & Bits & Feature & Definition \\
+    \shortstack{Policy\\index} & State & Bits & Feature & Definition \\
     \midrule
     \multirow{4}{*}{\shortstack[c]{$\mathrm{index}[0]$}}
       & $S_1$  & [4]   & kthread
@@ -70,15 +81,7 @@ dimension $S_1, \dots, S_{17}$ of the state space is encoded into a 6-byte
     \bottomrule
   \end{tabularx}
 \end{table}
-\begin{comment}
-\subsubsection{State Space.} 상태 공간은 총 17차원의 고차원 복합 상태 벡터 $S= [S_1,\ldots,S_{17}]$로 구성된다. 17차원의 상태 벡터는 커널 스케줄러가 Task time slice를 결정할 시점에서 관측할 수 있는 metadata들을 포함한다. RL Agent는 17차원 State vector를 입력받아 time slice를 결정하는 정책을 학습하며, 17차원의 학습된 정책은 State의 특성적 유사성에 따라 6byte의 Policy Index로 encoding된다. Encoding된 Policy Index는 eBPF map의 Policy Table에 저장된다. 
-% Android Kernel은 Task time slice를 결정할 때마다 Policy Table을 접근하여 O(1) lookup을 수행하여 slice값을 결정한다. 본 연구는 이러한 하이브리드 비동기 제어 구조 및 $O(1)$ 맵 lookup 기법을 통해, 커널 내 RL 기반 추론이 가질 수 있는 제어 오버헤드와 지연시간 문제를 원천적으로 해결하였다.
-Table.~\ref{tab:wake-key-full}는 17차원 state vector($S$)의 각 feature가 6-byte Policy Index 내에서 차지하는 byte offset과 bit position을 정리한 것이다. 
-17차원 State feature는 의미적 유사성에 따라 6개의 byte 단위 필드로 그룹화된다.
-\end{comment}
 
-\subsubsection{State Space.} The state space is a high-dimensional, composite state vector $S = [S_1, \ldots, S_{17}]$ of 17 dimensions. The RL agent observes a 17-dimensional scheduler state and encodes it into a compact 6-byte policy index for O(1) lookup through an eBPF map (Table~\ref{tab:wake-key-full})
-Table~\ref{tab:wake-key-full} summarizes the byte offset and bit position that each feature of the 17-dimensional state vector occupies within the 6-byte policy index. The 17 state features are grouped into six byte-wide fields according to their semantic similarity.
 
 % \color{gray}
 % 각 바이트별 세부적인 상태 그룹화 기준과 시스템적 성격은 다음과 같이 정의된다.
@@ -177,7 +180,7 @@ latency.
 As $L_{\mathrm{req}}$ and $L_{\mathrm{wake}}$ decrease,
 $\mathcal{P}^{(e)}$ shrinks and $r_t \in (0,1]$ increases.
 
-\begin{figure}
+\begin{figure}[tb]
     \centering
     \includegraphics[width=0.69\linewidth,height=0.37\textheight,keepaspectratio]{Figure/SystemDesign.png}
     \caption{System design of RL-SchedExt}
@@ -329,7 +332,7 @@ periodically over host--device communication are as follows.
 
 \section{Implementations}
 The implementation of RL-SchedExt operates in a decoupled architecture, split into global policy optimization via a server-side training pipeline (Phase I) and standalone, real-time inference and execution on the mobile device (Phase II).
-\begin{figure}[t]
+\begin{figure}[tb]
   \centering
   \subfloat[Phase I: Asynchronous Training\label{fig:implement1}]{%
     \begin{minipage}[b]{0.48\linewidth}
@@ -382,7 +385,7 @@ What if the map is not yet populated for the observed experience set? Should we 
     
 \end{comment}
 \subsection{Phase I: eBPF-driven Kernel Snapshot Collection and Server RL Training}
-\begin{figure}
+\begin{figure}[tb]
     \centering
     \includegraphics[width=0.68\linewidth,height=0.33\textheight,keepaspectratio]{Figure/ExperienceCollectionWorkflow.png}
     \caption{Workflow of State, Action, and Reward (SAR) collection via SchedExt event hooks in the kernel space.}
@@ -427,17 +430,15 @@ Fig.~\ref{fig:workflow}).
 \subsubsection{TPSB Update \& Architecture}
  During the exploration phase, RL-SchedExt employs the proposed Tiered Persistent Scheduler Bandit (TPSB), a rule-based multi-armed bandit designed for safe policy exploration on mobile devices. For each policy index, TPSB maintains cost statistics over candidate time-slice actions and progressively identifies the action with the lowest long-term cost. Once sufficient observations have been accumulated, exploration terminates and the selected action is fixed in the policy table. The resulting policy table ($\pi_{tpsb}$) serves as the teacher policy for the subsequent Contextual Bandit Policy Network. (Algorithm~\ref{alg:tpsb-policy-map}) summarizes the TPSB update procedure.
  
-\begin{algorithm}[!tbp]
+\begin{algorithm}[!tb]
 \small
 \caption{TPSB Policy Table Generation}
 \label{alg:tpsb-policy-map}
 \begin{algorithmic}[1]
-\Require
-  $\mathcal{T}$: Set of SAR samples extracted from snapshots $\{(l_{req}, l_{wake}, p, a)_i\}_{i=1}^{|\mathcal{T}|}$ \\
-  $M_{cost}, M_{adv}$: Cost and advantage state matrices for policy $p$ and action $a$ \\
-  $\tau_{req}, \tau_{wake}$: Target request and wakeup latencies \\
-  $w_{req}, w_{wake}$: Cost weights \\
-  $\alpha \in (0, 1)$: EWMA smoothing factor
+\Require $\mathcal{T}=\{(l_{req},l_{wake},p,a)_i\}_{i=1}^{|\mathcal{T}|}$: SAR samples
+\Statex $M_{cost},M_{adv}$: cost and advantage matrices for policy $p$ and action $a$
+\Statex $\tau_{req},\tau_{wake}$: target latencies; $w_{req},w_{wake}$: cost weights
+\Statex $\alpha\in(0,1)$: EWMA smoothing factor
 \Ensure
   Updated matrices $M_{cost}, M_{adv}$ and TPSB policy table $\pi_{tpsb}$
 

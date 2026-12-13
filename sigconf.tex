@@ -14,6 +14,20 @@
 \usepackage{tikz}
 \usepackage{pgfplots}
 \usepackage{url}
+\usepackage{placeins}
+
+% Keep substantial running text with floats; avoid ordinary float-only pages.
+% Preserve the CCIS class page dimensions and body font.
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{3}
+\renewcommand{\topfraction}{0.82}
+\renewcommand{\bottomfraction}{0.65}
+\renewcommand{\textfraction}{0.16}
+\renewcommand{\floatpagefraction}{0.92}
+% Do not stretch paragraph/heading glue to fill an otherwise short page.
+\raggedbottom
+
 \pgfplotsset{compat=1.18}
 \usepgfplotslibrary{groupplots}
 
@@ -44,6 +58,8 @@
 \input{section/problem.tex}
 \input{section/solution.tex}
 \input{section/evaluation.tex}
+% All evaluation figures belong to the body, not the reference list.
+\FloatBarrier
 \input{section/relatedwork.tex}
 \input{section/conclusion.tex}
 % \input{section/acknowledgment.tex}
