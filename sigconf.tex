@@ -64,8 +64,8 @@
 \input{section/conclusion.tex}
 % \input{section/acknowledgment.tex}
 
-% Flush all remaining body figures, tables, and algorithms before references.
-\clearpage
+% Keep all body floats before the bibliography, without a forced page break.
+\FloatBarrier
 \bibliographystyle{splncs04}
 \bibliography{ref}
 \end{document}

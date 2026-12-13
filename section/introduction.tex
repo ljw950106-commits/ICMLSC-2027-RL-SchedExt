@@ -1,36 +1,7 @@
 \section{Introduction}
-\subsection{CFS }
-Modern Android systems execute heterogeneous workloads, including interactive applications, multimedia processing, and background services, all competing for CPU resources. The Linux Completely Fair Scheduler (CFS) distributes CPU time according to virtual runtime~\cite{cfs2024doc}. A fixed time-slice configuration faces a trade-off between responsiveness and throughput: shorter slices can improve responsiveness at the cost of increased scheduling overhead, whereas longer slices can improve throughput but delay interactive tasks.
+Modern Android systems execute interactive, multimedia, and background workloads on shared CPUs. CFS distributes CPU time according to virtual runtime~\cite{cfs2024doc}. Fixed time-slice configurations trade responsiveness against scheduling overhead: shorter slices allow more frequent task switches, whereas longer slices reduce preemption overhead but can delay interactive tasks. We evaluated 3\,ms and 24\,ms CFS configurations using Schbench~\cite{schbench} on a Pixel 9 Pro XL (Fig.~\ref{fig:latency_results}), measuring wake-up and request latency~\cite{lim2021loadbalancingimprovinguserresponsiveness,10.1145/3694715.3695973}.
 
-To characterize this trade-off, we evaluated CFS using Schbench~\cite{schbench} on a Pixel 9 Pro XL with two time-slice configurations (3 ms and 24 ms) under configurable Android-like workloads (Fig.~\ref{fig:latency_results}). We report wake-up latency, which reflects scheduling responsiveness, and request latency, which captures end-to-end processing efficiency\cite{lim2021loadbalancingimprovinguserresponsiveness}~\cite{10.1145/3694715.3695973}.
-
-
-% {\color{blue}
-% Q2: If I recall correctly, schbench provides the results with “request latency” and “wake-up latency”. Is the result from the schbench or from what you described in Section 3?
-% }
-% {\color{teal}
-% schbench의 결과로 출력되는 wakeup/request latency가 맞습니다.
-% 다만, section3의 wakeup/request latency측정 방식을 구현한 이유는 
-% schbench의 결과로 출력되는 latency는 전체 task에 대한 가장 worst한 latency가 출력되지만 RL학습을 위해 모든 task에 대한 latency를 측정하는 방법이 고안되어야했습니다. 따라서 latency 측정 방법을 구현했고 Perfetto로 시각화된 Task 길이와 구현한 latency의 로그를 비교하여 검증했습니다.
-% }
-
-\begin{comment}
-    
-
-실험 결과(Fig.~\ref{fig:latency_results}), 24ms의 긴 타임 슬라이스는 문맥 교환 비용을 최소화하여 높은 처리량을 달성했으나 , 코어 독점으로 인해 꼬리 깨어남 지연 시간($p99.9$)이 모바일 고주사율 마감 시한(8.33ms)을 초과하는 병목을 유발했습니다. 반면, 3ms의 짧은 슬라이스는 반응성은 보장했으나 빈번한 선점과 캐시 오염으로 인해 $p99$ 요청 지연 시간을 70% 이상 악화시켰습니다. 즉, 정적 체제하에서는 두 지표의 동시 개선이 구조적으로 불가능함을 확인했습니다. 
-
-본 논문에서는 이러한 기술적 한계를 극복하기 위해 최근 리눅스 커널에 통합된 SchedExt 프레임워크와 강화학습(RL)을 결합한 RL-SchedExt를 제안합니다. SchedExt는 eBPF(extended Berkeley Packet Filter)를 사용하여 
-커널 수정 없이도 스케줄링 정책을 동적으로 
-변경한다. RL-SchedExt는 시스템 상태를 
-실시간으로 학습하는 DQN Q-network 기반 정책 네트워크를 통해, 상호작용 위주의 저부하 Task에는 짧은 슬라이스를, 연산 집약적 고부하 Task에는 긴 슬라이스를 할당하는 지능적인 제어를 실현합니다.
-\end{comment}
-
-The experimental results (Fig.~\ref{fig:latency_results}) show that the long 24 ms time slice achieved high throughput, but its monopolization of the core 
-produced a SLO violation 
-in which the tail wake-up latency (p90,p99,p99.9) exceeded the high-refresh-rate deadline of mobile displays (8.33 ms). The short 3 ms slice, by contrast, guaranteed responsiveness but degraded p99 and p99.9 request latency by more than 70\%, owing to frequent preemption and cache pollution. 
-We confirmed that, under a static regime, the two metrics 
-cannot be improved simultaneously. 
-To address this limitation, we propose RL-SchedExt, an RL-driven scheduler built on Linux SchedExt~\cite{schedext2024doc}. The scheduler performs lightweight O(1) policy lookups in the kernel while offloading policy inference to user space through eBPF, thereby eliminating inference overhead from the scheduling critical path\cite{gbadamosi2024ebpfruntimelinuxkernel}. A Contextual Bandit policy~\cite{li2010contextualbandit} dynamically selects task-specific time slices according to runtime system state, enabling both low-latency interactive scheduling and efficient execution of compute-intensive workloads.
+With 24\,ms slices, tail wake-up latency exceeds the 8.33\,ms frame interval of a 120\,Hz display. With 3\,ms slices, p99 and p99.9 request latency increase by over 70\%, owing to frequent preemption and cache pollution. These results illustrate the difficulty of improving both metrics using fixed slices. RL-SchedExt addresses this problem using Linux SchedExt~\cite{schedext2024doc}: kernel scheduling performs lightweight $O(1)$ eBPF policy lookups, while user-space inference is asynchronous~\cite{gbadamosi2024ebpfruntimelinuxkernel}. A contextual bandit~\cite{li2010contextualbandit} selects task-specific slices according to runtime state.
 
 \begin{figure}[tb]
   \centering
@@ -49,5 +20,4 @@ To address this limitation, we propose RL-SchedExt, an RL-driven scheduler built
   \caption{Latency trade-offs of CFS configurations under system-wide multi-threaded workload contention,
   Pixel 9 Pro XL ($m=1, t=6, n=20$),   time slice: 3ms vs.~24 ms.}
   \label{fig:latency_results}
-  % Original ACM accessibility description: \Description{A comparison of scheduling latency characteristics between 6ms and 20ms task time slices. The figure consists of a common legend at the top, followed by two side-by-side subfigures: (a) showing the wake-up latency charts and (b) showing the request latency charts, both evaluated under the Schbench benchmark environment.}
 \end{figure}

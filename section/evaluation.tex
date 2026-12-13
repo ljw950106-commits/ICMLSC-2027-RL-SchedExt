@@ -1,4 +1,3 @@
-% Schbench figure macros (main.tex preamble: graphicx, tikz, pgfplots, compat=1.18)
 \pgfkeys{/sweep/.cd,
   axis width/.initial=3.55cm,
   axis height/.initial=2.55cm,
@@ -22,19 +21,15 @@
     grid style={gray!25},
     every axis plot/.append style={thick},
   },
-  % 왼쪽 열용: 주축 ylabel 표시 (ylabel은 plot 파일에서 직접 설정)
   sweepfirst/.style={
     sweep,
-    % at={(0.7cm,0cm)},
     yticklabel style={text width=0.75cm, align=right, font=\scriptsize},
   },
-  % 오른쪽 열용: ylabel 없음 (보조축에서 오른쪽에 표시)
   sweepinner/.style={
     sweep,
     at={(0cm,0cm)},
     ylabel={},
   },
-  % 보조축 공통 (개선율 막대, 눈금 없음)
   sweepoverlay/.style={
     scale only axis,
     width=\pgfkeysvalueof{/sweep/axis width},
@@ -49,7 +44,6 @@
     xtick=\empty,
     grid=none,
   },
-  % 오른쪽 열 보조축: 눈금 + ylabel 표시
   sweepoverlayright/.style={
     sweepoverlay,
     ymin=-20, ymax=100,
@@ -69,24 +63,11 @@
 
 \section{Evaluation}
 \subsection{Experiment Setup}
-We evaluated RL-SchedExt on a Google Pixel 9 Pro XL (Google Tensor G4) running AOSP Android 15 (android-15.0.0\_r36). The target platform uses Linux kernel 6.1 with SchedExt backported from Linux 6.12. To isolate scheduler behavior from hardware frequency scaling, all CPU cores were fixed at their maximum frequency by disabling DVFS.
+We evaluated RL-SchedExt on Pixel 9 Pro XL (Tensor G4), AOSP Android 15 (\texttt{android-15.0.0\_r36}), and Linux 6.1 with SchedExt backported from 6.12. All cores ran at maximum frequency with DVFS disabled. Schbench~\cite{schbench} varied worker-thread counts to evaluate latency under increasing contention.
 
-We used Schbench~\cite{schbench} to evaluate scheduling performance under progressively increasing system contention by varying the number of worker threads. RL-SchedExt was compared against two baselines: the stock Linux Completely Fair Scheduler (CFS) and scx\_simple, the reference SchedExt scheduler.
-\begin{comment}
-    
-
-\subsubsection{Environment}
-본 연구의 실효성 검증을 위해 Google Pixel 9 Pro XL(Google Tensor G4 탑재) 디바이스와 AOSP(android-15.0.0\_r36) 기반의 실증적 실험 환경을 구축하였다. 대상 커널은 Linux Kernel 6.1 LTS 기저의 android-gs-caimito 브랜치를 사용한다. SchedExt 프레임워크는 업스트림 Linux 6.12 버전에 통합되어 있으므로 , 본 연구에서는 최신 SchedExt 소스 코드를 base 커널(v6.1)로 백포팅(Backporting)하여 Android 15 환경에서 동작하는 eBPF 스케줄링 런타임을 확보하였다. 또한, DVFS(Dynamic Voltage and Frequency Scaling)로 인한 주파수 변동 간섭을 차단하고 스케줄러 고유의 구조적 효율을 정밀 평가하기 위해, 하드웨어 전력 정책을 Performance Mode로 지정하여 모든 CPU 코어 주파수를 최고 클럭으로 고정 제어하였다.
-
-\subsubsection{Benchmark}
-모바일 환경에서 다중 스레드가 밀집되어 구동될 때 스케줄러의 동시성 제어 능력과 스레드 간 통신 지연 시간을 스트레스 조건 하에서 검증하기 위해 리눅스 스케줄링 성능 분석용 표준 마이크로벤치마크인 \texttt{schbench}를 활용하였다. \texttt{schbench}는 다량의 동기적 메시지 전달 계층을 에뮬레이션하여 스케줄러가 유발하는 오버헤드와 극단적인 꼬리 지연 시간(Tail Latency)의 확장성을 파악하는 데 특화된 벤치마크 툴이다.
-
-본 평가에서는 안드로이드 환경의 동적 동시성 변화를 정밀하게 모사하기 위해, \texttt{schbench}의 동작 매개변수인 워커 스레드(Worker thread) 수를 단계적으로 확장 및 변경하는 실험 시나리오를 구성하였다. 이를 통해 워크로드의 압박이 심화되는 다양한 멀티스레드 환경에서 각 스케줄러의 동적 대응 능력을 계측한다.
-
-\subsubsection{Baselines and Metrics}
-본 연구는 제안 아키텍처의 상대적 효율성을 검증하기 위해 두 가지 대조군을 설정한다. 첫 번째 베이스라인은 상용 안드로이드 15의 표준 스케줄러인 CFS(Completely Fair Scheduler)로, 산업계의 기준점 역할을 수행한다. 두 번째는 SchedExt 프레임워크의 가상 큐 기반 기본 스케줄러 원형인 \texttt{scx\_simple}로, 제안 스케줄러의 설계 및 구현 베이스라인이 된다. 성능 평가는 DVFS(Dynamic Voltage and Frequency Scaling)로 인한 주파수 변동 간섭을 마스킹하고자 하드웨어 전력 정책을 Performance Mode로 제어하여 최고 클럭으로 고정한 통제 환경에서 수행된다.
-\end{comment}
 \subsection{Microbenchmark}
+The evaluation examines two aspects of the system. First, training progress is evaluated using wake-up and request latency over successive asynchronous training rounds. Second, the deployed policy is compared against CFS with 3\,ms and 24\,ms time-slice configurations under increasing worker-thread contention.
+
 \begin{figure}[tb]
   \centering
   \subfloat[Request latency (p99)\label{fig:tpsb-req-p99}]{%
@@ -104,32 +85,8 @@ We used Schbench~\cite{schbench} to evaluate scheduling performance under progre
   \label{fig:tpsb-eval-p99}
 \end{figure}
 
-\begin{comment}
-RL-SchedExt의 효율성을 검증하기 위해 두 가지 관점의 평가를 수행한다. 첫째로, 오프라인 강화학습 환경에서 모델의 트레이닝 라운드(Training Round)가 진행됨에 따라 시스템의 핵심 지연 시간 지표가 최적의 정책으로 수렴해 나가는 양상을 추적한다. 둘째로, 학습이 완료된 최종 정책을 상용 디바이스에 탑재한 후, 동시성 스레드 부하의 압박이 심화되는 시나리오에서 표준 Linux CFS 스케줄러 대비 확보되는 성능 마진을 정량적으로 입증한다.
-
 \subsubsection{Training Convergence and Latency Optimization}
-제안하는 실험은 수백 라운드 이상의 오프라인 피드백 루프를 구동하며 진행되었으며, 각 라운드 종료 시점마다 실제 device 환경에서 측정된 깨어남 지연 시간(wake-up latency)과 요청 지연 시간(Request Latency)의 개선을 추적하였다.
-
-실험 결과, 초기 탐색(Exploration) 정책이 지배적인 단계(0--100 라운드)에서는 임의의 행동 선택으로 인해 지연 시간 지표의 심각한 변동성과 양극화 현상이 관찰되었다. 초기 구간에서 wake-up latency의 최악값은 최대 25.1ms까지 치솟았으며, Request Latency 역시 80ms를 상회하며 비효율적인 자원 배분을 보였다. 이는 불완전한 정책 맵으로 인해 상호작용형 태스크와 연산 집약적 태스크 간의 퀀텀(Quantum) 분배 딜레마가 해소되지 못했음을 대변한다.
-
-그러나 라운드가 점진적으로 진행됨에 따라(150 라운드 이후), 콘텍스트 밴딧 엔진은 안드로이드 커널 문맥 벡터(State)와 보상(Reward) 함수 간의 정량적 인과 관계를 정밀하게 학습하기 시작했다. 300 라운드 부근에 도달하자 정책 수렴은 평형 상태에 진입하였다. 최종 평형 상태에서 Wakeup 지연 시간의 최악값은 16.0ms 레이턴시 임계값 내부인 10ms 대 수준으로 완전히 통제되었으며, Request 지연 시간의 최악값 역시 초기 대비 약 35\% 이상 감소한 50ms 대 이하로 견고하게 수렴하였다.
-
-이러한 명확한 포화(Saturation) 경향성은 본 연구의 핵심 구조적 의문인 '비트 에일리어싱(Bit Aliasing)' 리스크를 실증적으로 불식시킵니다. 17차원의 방대한 상태 공간을 고작 6바이트의 제한된 비트필드로 압축 인코딩함에 따라, 서로 다른 커널 콘텍스트가 동일한 인덱스로 오인되는 상태 중첩(State Aliasing) 및 이에 따른 리워드 신호의 교란(Oscillation) 우려가 존재하였습니다. 그러나 실험 결과에서 나타나듯 변동성 없이 매끄러운 수렴 곡선을 달성한 것은, 도메인 지식 기반의 필드 그룹화(Table 1)가 스케줄링 결정 분해능(Scheduling Resolution)을 해치지 않는 수준에서 유의미한 특징(Feature)들만을 정밀하게 추출해 냈음을 방증합니다.
-
-    
-\end{comment}
-To validate the effectiveness of RL-SchedExt, we conduct the evaluation from
-two perspectives. First, in the asynchronous reinforcement-learning setting, we
-track how the system's key latency metrics converge toward the learned policy
-as training rounds progress. Second, after deploying the fully trained final
-policy on a commercial device, we quantitatively demonstrate the performance
-margin obtained over the stock Linux CFS scheduler under scenarios of
-intensifying concurrent-thread load.
-
-\subsubsection{Training Convergence and Latency Optimization}
-Fig.~\ref{fig:tpsb-eval-p99} shows the convergence of the asynchronous training pipeline. During the initial exploration phase, random policy selection resulted in large latency fluctuations. As training progressed, both wake-up and request latency steadily decreased and converged after approximately 300 rounds. The final policy reduced worst-case wake-up latency to approximately 4.3 ms and request latency by more than 35\% relative to the initial phase.
-
-The smooth convergence without oscillation also indicates that the proposed 6-byte policy encoding preserves sufficient scheduling information despite compressing the 17-dimensional state representation, suggesting that state aliasing has little practical impact.
+Fig.~\ref{fig:tpsb-eval-p99} shows the progress of the asynchronous training pipeline. During exploration, random policy selection produces latency fluctuations. As training progresses, both p99 metrics exhibit decreasing trends, although individual rounds still fluctuate. The observed trends suggest that the compact state representation supports learning for the evaluated workload; they do not by themselves establish generalization across workloads.
 
 \begin{figure}[tb]
   \centering
@@ -144,17 +101,5 @@ The smooth convergence without oscillation also indicates that the proposed 6-by
   \label{fig:schbench-sweep}
 \end{figure}
 
-\subsubsection{Scalability and Latency under Concurrency Stress} 
-Fig.~\ref{fig:schbench-sweep} compares RL-SchedExt with CFS under increasing contention from 8 to 32 worker threads. RL-SchedExt consistently outperformed CFS across both wake-up and request latency.
-
-Under the 32-thread workload, RL-SchedExt reduced p99 wake-up latency from 11.2 ms to 4.3 ms (61.6\%) while maintaining the 8.33 ms deadline required for 120 Hz displays. At the same time, p99 request latency improved by 34.5\%, demonstrating that responsiveness can be improved without sacrificing throughput.
-\begin{comment}
-    
-
-학습이 완료된 RL-SchedExt 정책의 실효성을 증명하기 위해, schbench의 워커 스레드(Worker Thread) 수를 8개에서 32개까지 단계적으로 확장하며 시스템 부하를 심화시키는 시나리오 하에서 대조군인 Linux 표준 Completly Fair Scheduler(CFS)와 상호 비교를 수행하였다. 성능 평가 지표로는 p50(중앙값)과 p99(꼬리 지연 시간)의 Wakeup 및 Request Latency 분포를 계측하였다.
-
-실험 결과, 제안하는 RL-SchedExt는 자원 경합의 강도와 관계없이 모든 지표에서 CFS를 압도하는 성능 마진을 증명하였다. 동시성 압박이 극단에 달하는 32 스레드 시나리오에서 CFS의 p99 Wakeup 레이턴시는 런큐 누적으로 인한 선점 지연(Preemption Delay) 메커니즘으로 인해 약 11.2ms까지 급격히 폭증하였다. 반면, 동적으로 타임 슬라이스를 스위칭하는 RL-SchedExt는 동일 조건에서 p99 Wakeup 레이턴시를 4.3ms 수준으로 결속시키며 CFS 대비 약 61.6\%라는 압도적인 지연 시간 절감을 달성하였다.
-
-이러한 응답성의 혁신은 전체 작업 처리량의 손실 없이 실현되었다. 우측의 Request 레이턴시 지표를 분석하면, 부하가 증가함에 따라 CFS의 p99 지표는 동반 상승곡선을 그리는 반면, RL-SchedExt는 32 스레드 조건에서 CFS 대비 약 34.5\% 단축된 완료 시간을 유지하였다. 이는 빈번한 컨텍스트 스위칭 오버헤드와 캐시 오염(Cache Pollution) 문제를 방어하기 위해, 본 프레임워크가 유저 공간과 커널 공간을 eBPF 공유 메모리 맵으로 결합하고 $O(1)$ 시그니처 매핑 테이블을 통해 태스크 성격별 최적 슬라이스를 동기화한 결과이다. 결과적으로 해당 실험 결과는 RL-SchedExt가 모바일 시스템의 극한 상황에서도 완벽한 최악 조건 성능 보장(Worst-case Guarantee)을 제공함을 입증한다.
-
-\end{comment}
+\subsubsection{Scalability and Latency under Concurrency Stress}
+Fig.~\ref{fig:schbench-sweep} compares 8--32 worker threads. RL-SchedExt reduces median wake-up and request latency at every tested load. At eight threads, wake-up p99 decreases from 2.37 to 0.74\,ms relative to CFS with 3\,ms slices. At 32 threads, request p99 decreases from 2355.20 to 1796.10\,ms (23.7\%) relative to CFS with 24\,ms slices; wake-up p99 is comparable to CFS with 3\,ms slices (67.97 vs.\ 67.71\,ms). These results show that adaptive slicing improves request latency under high contention, although the wake-up tail advantage diminishes at higher loads.
