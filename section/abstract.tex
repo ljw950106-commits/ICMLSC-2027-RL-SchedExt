@@ -20,4 +20,5 @@
 
  We present RL-SchedExt, an asynchronous on-device scheduling architecture that couples an eBPF-based sched\_ext framework with reinforcement learning. RL-SchedExt adopts a decoupled design: it performs machine-learning computation in user space, executes only lightweight lookups in kernel space, and bridges the two through eBPF. By offloading heavy machine-learning computation to user space, this design shields the real-time behavior of the kernel scheduler from machine-learning inference overhead. Evaluated on a production device (Google Pixel 9 Pro XL), RL-SchedExt reduces tail wake-up latency by approximately 62\% and request latency by approximately 35\% relative to the stock CFS scheduler, even under severe resource contention.
 
+\keywords{CPU scheduling \and Reinforcement learning \and eBPF \and SchedExt \and Android}
 \end{abstract}

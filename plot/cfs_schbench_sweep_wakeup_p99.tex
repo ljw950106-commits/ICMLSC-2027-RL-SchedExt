@@ -1,5 +1,4 @@
 \begin{tikzpicture}
-\useasboundingbox (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
 \begin{axis}[
   sweepinner,
   ymin=-7.8, ymax=80.6,
@@ -19,5 +18,4 @@
 \addplot[ybar, bar width=8pt, fill=red!75!black, fill opacity=0.30, draw=none]
   coordinates { (24,-10.3) (32,-0.4) };
 \end{axis}
-\path[use as bounding box] (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
 \end{tikzpicture}

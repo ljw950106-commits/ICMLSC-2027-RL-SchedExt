@@ -35,29 +35,20 @@ To address this limitation, we propose RL-SchedExt, an RL-driven scheduler built
 
 \begin{figure}[tb]
   \centering
-  % 1. 상단 공통 범례 배치
-  \includegraphics[width=0.7\linewidth]{Figure/common_legend.pdf} \\
-  \vspace{0mm}
-  
-  % 2. (a) wake-up latency
-  \begin{subfigure}[b]{0.49\columnwidth}
+  \includegraphics[width=0.7\linewidth]{Figure/common_legend.pdf}\par\medskip
+  \subfloat[Wake-up latency\label{fig:wakeup}]{%
+    \begin{minipage}[b]{0.48\linewidth}
       \centering
-      \includegraphics[width=\textwidth]{Figure/wakeup_latency.pdf}
-      \caption{wake-up latency}
-      \label{fig:wakeup}
-  \end{subfigure}
+      \includegraphics[width=\linewidth]{Figure/wakeup_latency.pdf}%
+    \end{minipage}}%
   \hfill
-  % 3. (b) Request Latency
-  \begin{subfigure}[b]{0.49\columnwidth}
+  \subfloat[Request latency\label{fig:request}]{%
+    \begin{minipage}[b]{0.48\linewidth}
       \centering
-      \includegraphics[width=\textwidth]{Figure/request_latency.pdf}
-      \caption{Request Latency}
-      \label{fig:request}
-  \end{subfigure}
-  
+      \includegraphics[width=\linewidth]{Figure/request_latency.pdf}%
+    \end{minipage}}
   \caption{Latency trade-offs of CFS configurations under system-wide multi-threaded workload contention,
   Pixel 9 Pro XL ($m=1, t=6, n=20$),   time slice: 3ms vs.~24 ms.}
   \label{fig:latency_results}
-  \Description{A comparison of scheduling latency characteristics between 6ms and 20ms task time slices. The figure consists of a common legend at the top, followed by two side-by-side subfigures: (a) showing the wake-up latency charts and (b) showing the request latency charts, both evaluated under the Schbench benchmark environment.}
-  \vspace{-1.0em}
+  % Original ACM accessibility description: \Description{A comparison of scheduling latency characteristics between 6ms and 20ms task time slices. The figure consists of a common legend at the top, followed by two side-by-side subfigures: (a) showing the wake-up latency charts and (b) showing the request latency charts, both evaluated under the Schbench benchmark environment.}
 \end{figure}

@@ -1,5 +1,4 @@
 \begin{tikzpicture}
-\useasboundingbox (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
 \begin{axis}[
   sweepfirst,
   xlabel={Number of worker threads},
@@ -18,5 +17,4 @@
 \addplot[ybar, bar width=8pt, fill=green!50!black, fill opacity=0.30, draw=none]
   coordinates { (8,29.0) (16,94.7) (24,59.7) (32,71.6) };
 \end{axis}
-\path[use as bounding box] (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
 \end{tikzpicture}
