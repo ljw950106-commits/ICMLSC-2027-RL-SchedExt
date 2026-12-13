@@ -1,0 +1,50 @@
+\pgfplotsset{compat=1.18}
+
+\pgfplotsset{
+  sweep/.style={
+    width=5.0cm, height=5.0cm,
+    xmin=6, xmax=34,
+    xtick={8,16,24,32},
+    xlabel={Number of worker threads},
+    xlabel style={font=\large},
+    ylabel style={font=\large},
+    tick label style={font=\large},
+    grid=both,
+    grid style={gray!25},
+    every axis plot/.append style={very thick},
+  },
+}
+
+\begin{tikzpicture}
+\begin{axis}[
+  sweep,
+  ymin=0.0, ymax=66.0,
+  name=main,
+]
+\addplot[red!75!black, mark=*, mark size=3pt, solid, very thick]
+  coordinates {(8,0.29) (16,20.0) (24,39.87) (32,57.28)};
+\addplot[blue!70!black, mark=square*, mark size=3pt, dashed, very thick]
+  coordinates {(8,0.38) (16,20.06) (24,39.62) (32,58.94)};
+\addplot[green!50!black, mark=triangle*, mark size=3.5pt, solid, very thick]
+  coordinates {(8,0.17) (16,19.68) (24,36.16) (32,28.0)};
+\end{axis}
+
+\begin{axis}[
+  sweep,
+  ymin=-20, ymax=100,
+  ytick={-20,0,20,40,60,80,100},
+  tick label style={font=\large},
+  axis y line*=right,
+  axis x line=none,
+  xmin=6, xmax=34,
+  xtick=\empty,
+  grid=none,
+  width=5.0cm, height=5.0cm,
+  at=(main.south west), anchor=south west,
+]
+\addplot[ybar, bar width=11pt, fill=green!50!black, fill opacity=0.30, draw=none]
+  coordinates {(8,41.4) (16,1.6) (24,8.7) (32,51.1)};
+\addplot[ybar, bar width=11pt, fill=red!75!black, fill opacity=0.30, draw=none]
+  coordinates {};
+\end{axis}
+\end{tikzpicture}

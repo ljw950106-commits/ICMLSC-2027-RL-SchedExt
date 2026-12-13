@@ -1,0 +1,15 @@
+\begin{tikzpicture}
+\node[draw=gray!50, inner xsep=12pt, inner ysep=8pt, rounded corners=2pt] {
+  % 하나의 행 안에 선 플롯과 텍스트를 공백(\ )으로 연달아 배치합니다.
+  \begin{tabular}{c @{\hspace{2.0em}} c @{\hspace{2.0em}} c}
+    % [아이템 1] 선 + 글씨 한 줄 배치
+    \tikz[baseline=-0.5ex]\draw[red!75!black, ultra thick, mark=*, mark size=2.5pt, solid] plot coordinates {(0,0)(0.6,0)}; \ {\small CFS (Task slice: 24ms)} &
+    
+    % [아이템 2] 선 + 글씨 한 줄 배치
+    \tikz[baseline=-0.5ex]\draw[blue!70!black, ultra thick, dashed, mark=square*, mark size=2.5pt] plot coordinates {(0,0)(0.6,0)}; \ {\small CFS (Task slice: 3ms)} &
+    
+    % [아이템 3] 선 + 글씨 한 줄 배치
+    \tikz[baseline=-0.5ex]\draw[green!50!black, ultra thick, mark=triangle*, mark size=3pt, solid] plot coordinates {(0,0)(0.6,0)}; \ {\small RL-SchedExt}
+  \end{tabular}
+};
+\end{tikzpicture}

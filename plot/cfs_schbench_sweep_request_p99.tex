@@ -1,0 +1,21 @@
+\begin{tikzpicture}
+\useasboundingbox (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
+\begin{axis}[
+  sweepinner,
+  ymin=97.4, ymax=2715.0,
+  name=main,  
+  xlabel={Number of worker threads},
+]
+\addplot[red!75!black, mark=*, mark size=2.5pt, solid, ultra thick]
+  coordinates { (8,533.50) (16,1435.65) (24,1787.90) (32,2355.20) };
+\addplot[blue!70!black, mark=square*, mark size=2.5pt, dashed, ultra thick]
+  coordinates { (8,668.67) (16,1517.57) (24,1828.86) (32,2461.70) };
+\addplot[green!50!black, mark=triangle*, mark size=2.5pt, solid, ultra thick]
+  coordinates { (8,350.72) (16,781.31) (24,1460.22) (32,1796.10) };
+\end{axis}
+\begin{axis}[sweepoverlayright, at={(main.south west)}, anchor=south west]
+\addplot[ybar, bar width=8pt, fill=green!50!black, fill opacity=0.30, draw=none]
+  coordinates { (8,34.3) (16,45.6) (24,18.3) (32,23.7) };
+\end{axis}
+\path[use as bounding box] (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
+\end{tikzpicture}

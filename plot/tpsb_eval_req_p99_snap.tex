@@ -1,0 +1,44 @@
+% req p99 (snapshot) — MA10 + linear trend, eval rounds R4-R580, n=146
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.88\columnwidth,
+  height=3.5cm,
+  xmin=0, xmax=600,
+  ymin=260, ymax=470,
+  xtick={0,100,200,300,400,500,600},
+  xlabel={round},
+  ylabel={latency (ms)},
+  xlabel style={font=\small},
+  ylabel style={font=\small},
+  tick label style={font=\small},
+  label style={font=\small},
+  grid=both,
+  grid style={gray!20},
+  legend style={
+    font=\scriptsize,
+    at={(1.0,1.0)}, anchor=north east,
+    fill=white, fill opacity=0.85,
+    draw=gray!40,
+    inner sep=2pt,
+  },
+  legend cell align={left},
+]
+% MA10 line
+\addplot[red!80!black, thick, mark=none] coordinates {
+  (4,348.1) (16,402.9) (28,388.7) (40,396.7) (52,390.0)
+  (64,381.9) (76,379.3) (88,374.0) (100,376.5) (112,370.8)
+  (124,353.0) (136,340.7) (148,352.1) (160,338.9) (172,341.1)
+  (184,339.2) (192,353.5) (204,365.5) (216,355.5) (228,352.7)
+  (240,335.1) (252,349.7) (264,352.2) (276,338.4) (288,329.6)
+  (300,324.1) (312,330.8) (324,334.3) (336,343.7) (348,346.8)
+  (360,356.8) (372,349.4) (384,374.7) (396,371.7) (408,354.5)
+  (420,329.3) (432,316.8) (444,306.6) (456,317.3) (468,323.1)
+  (480,324.7) (492,305.2) (504,298.6) (516,311.8) (528,318.6)
+  (540,314.3) (552,289.3) (564,276.5) (576,300.4)
+};
+\addlegendentry{req p99 snapshot}
+% Linear trend
+\addplot[red!80!black, dashed, thin] coordinates {(4,381.3) (580,298.4)};
+\addlegendentry{trend: $y = {-0.14} \cdot R + 382$}
+\end{axis}
+\end{tikzpicture}

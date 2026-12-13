@@ -1,0 +1,17 @@
+\section{Conclusion}
+\begin{comment}
+    
+
+본 연구에서는 안드로이드 환경에서 기존 CFS의 정적 타임 슬라이스 할당 방식이 
+유발하는 구조적 지연 시간 트레이드오프 문제를 지적하고, 이를 해결하기 위한 
+강화학습 기반의 동적 스케줄링 프레임워크인 RL-SchedExt를 제안했습니다. 
+제안된 아키텍처는 리눅스 서버, 안드로이드 사용자 공간 데몬, 그리고 SchedExt 기반의 커널 공간을 ebpf를 통해 엄격히 분리하여 
+머신러닝 inference overhead로부터 커널 영역을 완벽하게 보호하였다. 
+또한, 신뢰성 높은 bandit 기반의 안전망과 Contextual Q-Network신경망을 결합한 하이브리드 파이프라인을 구축하여 학습의 안정성과 일반화 성능을 동시에 달성했습니다. 상용 플래그십 디바이스에서, 제안하는 스케줄러는 시스템 부하가 심화되는 조건에서도 응답성과 처리량 모두에서 표준 스케줄러를 능가하였다. 
+RL-SchedExt는 실시간 모바일 사용자 경험과 고부하 연산 효율을 동시에 만족시킬 수 있는 지능형 운영체제 스케줄링의 새로운 가능성을 보여주었다.
+\end{comment}
+
+% %yjwon이 claude 로 번약
+% In this work, we identified the structural latency trade-off induced by the static time-slice allocation of the stock CFS scheduler in the Android environment, and proposed RL-SchedExt, a reinforcement learning–based dynamic scheduling framework that addresses it. The proposed architecture enforces a strict separation via eBPF between a Linux training server, an Android user-space daemon, and a \texttt{SchedExt}-based kernel-space component, fully insulating the kernel from machine-learning inference overhead. We further constructed a hybrid pipeline that couples a reliable bandit-based safety net with a contextual Bandit Policy Network, achieving training stability and improving generalization simultaneously. On a commercial flagship device, the proposed scheduler outperformed the stock scheduler in both responsiveness and throughput, even under intensifying system load. RL-SchedExt thus demonstrates a new direction for intelligent operating-system scheduling that can jointly satisfy real-time mobile user experience and high-load compute efficiency.
+
+We presented RL-SchedExt, an asynchronous RL-driven scheduler that combines eBPF, SchedExt, and a hybrid bandit pipeline. By separating learning from kernel scheduling, RL-SchedExt achieves substantial improvements in both responsiveness and throughput on a commercial Android device while preserving real-time scheduling behavior.

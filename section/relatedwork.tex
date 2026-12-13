@@ -1,0 +1,30 @@
+\section{Related Works}
+\label{sec:related}
+
+\begin{comment}
+    
+
+강화학습(RL)을 시스템 스케줄링에 적용한 연구는 자원 배분에서 출발했다.
+DeepRM~\cite{mao2016deeprm}은 다중 자원 작업의 패킹을 policy gradient 학습으로
+환원했고, Decima~\cite{mao2019decima}는 작업 의존성을 DAG와 graph neural
+network로 표현하여  작업 완료시간을 휴리스틱 대비 최소 21\% 개선했다.
+마이크로서비스 환경에서는 FIRM~\cite{qiu2020firm}이 RL로 저수준 자원을 재배분해
+SLO 위반을 줄였고, AWARE~\cite{qiu2023aware}는 이를 프로덕션 클라우드 배포로
+확장했다. 모바일 영역에서는 RL이
+CPU 스케줄러 적용되었다. Learning EAS~\cite{han2020learningeas}는  EAS의 주파수$\cdot$마이그레이션 파라미터를 동적 조정했다. 
+zTT~\cite{kim2021ztt}는 CPU$\cdot$GPU 주파수를 스케일링하여 thermal
+throttling 없이 소모전력을 23.9\% 절감했다.
+
+
+Linux CFS는 몇가지 문제점이 보고되었다.
+스케쥴러 결함으로 실행 가능한 스레드가 있음에도 코어가 idle로 방치되며~\cite{lozi2016wastedcores}, 
+단일 범용 스케줄러로 워크로드의 특성에 적응하는 것이 한계가 있다
+~\cite{bouron2018battle}. 이를 극복하기 위해 스케쥴링
+정책의 적용을 용이하게
+하는 프레임워크들이 개발되었다~\cite{humphries2021ghost, ma2023plugsched, miller2024enoki, schedext}. 
+Linux 6.6부터는 CFS가 Proportional-Share~\cite{stoica1996proportional}에 기반한 EEVDF~\cite{lwn2023eevdf}로 대체되었다.
+\end{comment}
+
+Applying reinforcement learning (RL) to systems scheduling began with resource allocation. DeepRM~\cite{mao2016deeprm} cast the packing of multi-resource jobs as a policy-gradient learning problem, while Decima~\cite{mao2019decima} represented job dependencies as a DAG processed by a graph neural network, reducing job completion time by 21\% over hand-tuned heuristics. In the microservice setting, FIRM~\cite{qiu2020firm} used RL to reallocate low-level resources and curb SLO violations, and AWARE~\cite{qiu2023aware} extended this approach to production cloud deployments. In the mobile domain, RL has been applied to the CPU scheduler itself: Learning EAS~\cite{han2020learningeas} dynamically tuned the frequency and migration parameters of EAS, and zTT~\cite{kim2021ztt} scaled CPU and GPU frequencies to cut power consumption by 23.9\% without incurring thermal throttling.
+Several limitations of the Linux CFS scheduler have been reported. Scheduling defects leave cores idle even when runnable threads are available~\cite{lozi2016wastedcores}, and a single general-purpose scheduler is inherently limited in its ability to adapt to diverse workload characteristics~\cite{bouron2018battle}. To address these shortcomings, a number of frameworks have been developed to ease the deployment of custom scheduling policies~\cite{humphries2021ghost, ma2023plugsched, miller2024enoki, schedext}. As of Linux 6.6, CFS has been replaced by EEVDF~\cite{lwn2023eevdf}, which builds on proportional-share scheduling~\cite{stoica1996proportional}.
+\end{comment}

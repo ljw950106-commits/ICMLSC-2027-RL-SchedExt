@@ -1,0 +1,22 @@
+\begin{tikzpicture}
+\useasboundingbox (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
+\begin{axis}[
+  sweepfirst,
+  ylabel={Request Latency (ms)},  
+  xlabel={Number of worker threads},
+  ymin=-4.4, ymax=1195.4,
+  name=main,
+]
+\addplot[red!75!black, mark=*, mark size=2.5pt, solid, ultra thick]
+  coordinates { (8,121.22) (16,321.02) (24,625.66) (32,1075.20) };
+\addplot[blue!70!black, mark=square*, mark size=2.5pt, dashed, ultra thick]
+  coordinates { (8,138.50) (16,361.98) (24,662.53) (32,1079.30) };
+\addplot[green!50!black, mark=triangle*, mark size=2.5pt, solid, ultra thick]
+  coordinates { (8,111.74) (16,206.08) (24,473.60) (32,762.88) };
+\end{axis}
+\begin{axis}[sweepoverlay, at={(main.south west)}, anchor=south west]
+\addplot[ybar, bar width=8pt, fill=green!50!black, fill opacity=0.30, draw=none]
+  coordinates { (8,7.8) (16,35.8) (24,24.3) (32,29.0) };
+\end{axis}
+\path[use as bounding box] (0,0) rectangle (\pgfkeysvalueof{/sweep/bbox width},\pgfkeysvalueof{/sweep/bbox height});
+\end{tikzpicture}

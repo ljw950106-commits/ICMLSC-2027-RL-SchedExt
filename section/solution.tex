@@ -1,0 +1,526 @@
+\section{System Design}
+% {\color{blue}
+% Q3 : If space allows, it would be nice to describe the technical challenges involved in embodying the proposed ideas.
+% }
+% {\color{red}
+% 강화학습 모델의 높은 연산 요구량과 운영체제 커널이 요구하는 엄격한 오버헤드 제약 사이의 상충 관계는 온디바이스 배포의 핵심 난제입니다. 스케줄링 핵심 경로(Critical Path)에서 신경망 추론을 직접 수행하는 방식은 심각한 시스템 지연을 유발하여 실시간성을 저해합니다. 이를 해결하기 위해 본 프레임워크는 무거운 머신러닝 연산을 처리하는 유저 공간(Inference Daemon)과 실제 스케줄링 결정을 수행하는 커널 공간을 엄격히 분리한 비동기 아키텍처를 채택합니다. 유저 공간에서 추론된 최적의 타임 슬라이스는 eBPF 맵 기반의 Policy Table에 주기적으로 갱신됩니다. 커널 스케줄러는 스케줄링 시점에서 복잡한 모델 연산 없이 오직 O(1) 복잡도의 단순 테이블 룩업(Lookup)만을 수행하여 타임 슬라이스를 할당합니다. 이러한 분리형 구조를 통해 딥러닝 추론 오버헤드로부터 커널 영역을 완벽히 보호하고 시스템의 실시간 구동을 보장합니다
+% }
+
+\subsection{Reinforcement Learning Formulation}
+
+\begin{table*}[t]
+  \centering
+  \caption{
+Per-state feature and definition of the state space. Each
+dimension $S_1, \dots, S_{17}$ of the state space is encoded into a 6-byte
+\texttt{policy\_index} (the kernel \texttt{rl\_policy\_key} structure).
+}
+  \label{tab:wake-key-full}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}ccllp{7.8cm}@{}}
+    \toprule
+    $\mathrm{policy\_index}[i]$ & State & Bits & Feature & Definition \\
+    \midrule
+    \multirow{4}{*}{\shortstack[c]{$\mathrm{index}[0]$}}
+      & $S_1$  & [4]   & kthread
+      & 0=user task, 1=kernel thread (\texttt{PF\_KTHREAD}) \\
+      & $S_2$  & [5]   & CPU bound
+      & 0=multi-CPU, 1=single-CPU bound ($\mathrm{nr\_cpus\_allowed}\le 1$) \\
+      & $S_3$  & [6]   & I/O wait
+      & 0=no, 1=yes (\texttt{in\_iowait}) \\
+      & $S_4$  & [7]   & mig.\ disabled
+      & 0=no, 1=yes (\texttt{migration\_disabled}) \\
+    \midrule
+    \multirow{5}{*}{\shortstack[c]{$\mathrm{index}[1]$}}
+      & $S_5$  & [1:0] & in-cluster CPU
+      & $0\ldots 3$ ($\mathrm{target\_cpu} \mathbin{\&} 3$) \\
+      & $S_6$  & [3:2] & cluster ID
+      & $0\ldots 3$ ($\mathrm{target\_cpu} \gg 2$) \\
+      & $S_7$  & [4]   & target idle
+      & 0=busy, 1=idle (idle mask or $\mathrm{nr\_running}=0$) \\
+      & $S_8$  & [6:5] & target freq
+      & 0=low ($<50\%$), 1=mid ($50\% \sim 80\%$), 2=high ($\ge 80\%$) \\
+      & $S_9$  & [7:6] & target load
+      & Target local DSQ depth: 0=0, 1=1, 2=$\ge 2$ \\
+    \midrule
+    \multirow{2}{*}{\shortstack[c]{$\mathrm{index}[2]$}}
+      & $S_{10}$ & [0]   & wake mode
+      & 0=cold wake(fresh enqueue), 1=warm wake(queued from Shared DSQ) \\
+      & $S_{11}$ & [3:2] & wake reason
+      & 0=unknown, 1=block/sync, 2=timer/irq, 3=preempt/runnable \\
+    \midrule
+    \multirow{4}{*}{\shortstack[c]{$\mathrm{index}[3]$}}
+      & $S_{12}$ & [0]   & waker is kthread
+      & 0=no, 1=yes \\
+      & $S_{13}$ & [1]   & waker is user
+      & 0=no, 1=yes \\
+      & $S_{14}$ & [3:2] & global load
+      & Total local DSQ tasks: 0=quiet ($\le 1$), 1=warm ($2\sim 3$), 2=hot ($\ge 4$) \\
+      & $S_{15}$ & [7:6] & task kind
+      & 0=generic thread, 1=worker thread; \\
+    \midrule
+    $\mathrm{index}[4]$
+      & $S_{16}$ & [2:0] & idle CPU count
+      & $0\ldots 7$ (Octa\-core) \\
+    \midrule
+    $\mathrm{index}[5]$
+      & $S_{17}$ & [0]   & same CPU wake
+      & 0=cross-CPU, 1=local ($\mathrm{waker\_cpu}=\mathrm{target\_cpu}$) \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+\begin{comment}
+\paragraph{\textbf{State Space.}} 상태 공간은 총 17차원의 고차원 복합 상태 벡터 $S= [S_1,\ldots,S_{17}]$로 구성된다. 17차원의 상태 벡터는 커널 스케줄러가 Task time slice를 결정할 시점에서 관측할 수 있는 metadata들을 포함한다. RL Agent는 17차원 State vector를 입력받아 time slice를 결정하는 정책을 학습하며, 17차원의 학습된 정책은 State의 특성적 유사성에 따라 6byte의 Policy Index로 encoding된다. Encoding된 Policy Index는 eBPF map의 Policy Table에 저장된다. 
+% Android Kernel은 Task time slice를 결정할 때마다 Policy Table을 접근하여 O(1) lookup을 수행하여 slice값을 결정한다. 본 연구는 이러한 하이브리드 비동기 제어 구조 및 $O(1)$ 맵 lookup 기법을 통해, 커널 내 RL 기반 추론이 가질 수 있는 제어 오버헤드와 지연시간 문제를 원천적으로 해결하였다.
+Table.~\ref{tab:wake-key-full}는 17차원 state vector($S$)의 각 feature가 6-byte Policy Index 내에서 차지하는 byte offset과 bit position을 정리한 것이다. 
+17차원 State feature는 의미적 유사성에 따라 6개의 byte 단위 필드로 그룹화된다.
+\end{comment}
+
+\paragraph{\textbf{State Space.}} The state space is a high-dimensional, composite state vector $S = [S_1, \ldots, S_{17}]$ of 17 dimensions. The RL agent observes a 17-dimensional scheduler state and encodes it into a compact 6-byte policy index for O(1) lookup through an eBPF map (Table~\ref{tab:wake-key-full})
+Table~\ref{tab:wake-key-full} summarizes the byte offset and bit position that each feature of the 17-dimensional state vector occupies within the 6-byte policy index. The 17 state features are grouped into six byte-wide fields according to their semantic similarity.
+
+% \color{gray}
+% 각 바이트별 세부적인 상태 그룹화 기준과 시스템적 성격은 다음과 같이 정의된다.
+
+% \begin{itemize}
+% \item {\boldmath \textbf{Policy\_index[0] (}\textbf{\texttt{task\_regime}, $S_1$--$S_6$).}}
+%         스케줄링의 대상이 되는 Task 자체의 구조적 속성과 기본적인 실행 모드를 규정하는 정보 그룹이다. 본 바이트는 해당 Task가 상호작용성(Interactive)에 강한 UI 스레드인지 혹은 성능 지향적인 무거운 백그라운드 워크로드인지를 변별하는 근간 데이터가 된다.
+
+%   \item {\boldmath \textbf{Policy\_index[1] (}\textbf{\texttt{cpu\_place}, $S_7$--$S_10$).}}
+%         이기종 CPU환경에서 cluster, frequency, context가 tail latency에 미치는 영향을 반영한다. 에이전트는 이 데이터를 통해 클러스터별 연산 성능 편차와 주파수 스케일링 상황을 실시간으로 인지하고, 이기종 CPU의 특성에 따른 적절한 time slice결정하는 근간 데이터가 된다.
+
+%   \item {\boldmath \textbf{Policy\_index[2] (}\textbf{\texttt{wake\_path}, $S_11$--$S_13$).}}
+%         실행 대기열(Runqueue) 상의 단기 혼잡도와 Task가 수면(Sleep)을 마치고 깨어나게 된 실행 흐름의 원인을 정량적으로 포착한다. 스케줄러는 본 지표를 통해 대기 정체를 감지하고, Task 소멸 방지(Starvation Avoidance)를 위해 타임 슬라이스 소진 시 즉시 우선권을 보장할지 혹은 동기화(Sync) 플래그에 의해 무중단 실행을 이어갈지 판단한다.
+%   \item {\boldmath \textbf{Policy\_index[3] (}\textbf{\texttt{sys\_ctx}, $S_14$--$S_17$).}}
+%         Task의 시계열적 패턴과 시스템 전반의 부하 분산율을 결합하여 포착하는 그룹이다.
+%         직전 큐 대기 시간($S_{14}$)과 실제로 Task가 연속해서 실행을 유지한 버스트 런타임($S_{15}$)을 구간(Bin)별로 누적 적재한다.
+%         더불어 Waker task가 커널인지 혹은 사용자 프로세스인지 여부($S_{16}, S_{17}$), 그리고 기기의 전역적인 런큐 부하 밀도($S_{17}$)를 조합하여 전반적인 연산 경합율을 예측한다.
+
+%   \item {\boldmath \textbf{Policy\_index[4] (}\textbf{\texttt{idle\_bucket}, $S_19$).}}
+%         wake 시점 idle CPU 수($0$--$3$)를 담는다.
+%         스케줄러는 타겟 코어의 대기 오버헤드를 우회하기 위하여 다른 유휴 코어로 Task를 가볍게 마이그레이션할 수 있는지에 대한 기회 비용을 산출할 수 있다.
+
+%     \item {\boldmath \textbf{Policy\_index[5] (}\textbf{\texttt{waker\_eq\_target}, $S_17$).}}
+%         스케줄링 연산 시 하드웨어의 L1/L2 데이터 캐시 및 TLB 재사용 효율성을 높이기 위한 공간적 지역성(Spatial Locality) 수준을 규정한다.
+%         타겟 Task를 깨운 waker 코어와 표적 타겟 코어가 완전히 동일한 물리 코어 상에 머무르고 있는지 여부($S_{17}$)를 단일 비트로 매핑한다.
+% \end{itemize}
+% }
+\paragraph{\textbf{Action Space.}}
+We seek to minimize the inference complexity of the on-device
+Contextual Bandit Policy Network under the constrained hardware resources of mobile devices.
+Accordingly, rather than modeling a continuous time axis, our framework
+adopts a discrete action space $\mathcal{A} = \{1, 2, \dots, K\}$ of
+$K = 20$ actions, so as to secure a stable scheduling resolution.
+%
+%모바일 디바이스의 제한된 하드웨어 자원 하에서 온디바이스 Q-network의 추론 복잡도를 극소화하고자 합니다. 이에 따라 본 프레임워크는 연속적인 시간축을 모델링하는 대신, 안정적인 스케줄링 제어 분해능(Scheduling Resolution)을 확보할 수 있도록 $K = 20$개의 이산적 행동 공간(Discrete Action Space) $\mathcal{A} = \{1, 2, \dots, K\}$를 채택한다.
+%
+% 정의된 행동 공간 $\mathcal{A}$의 각 Policy Index는 스케줄링 정책의 직관적인 제어와 가독성을 위해 다음과 같이 단조 증가하는 시간 슬라이스 길이 $\ell(a)$ [ms]로 매핑된다:
+% \begin{equation}
+%     \ell(a) = a \cdot \tau_{\mathrm{unit}}, \quad \forall a \in \mathcal{A}
+% \end{equation}
+% 여기서 $\tau_{\mathrm{unit}} = 1\,\text{ms}$는 슬라이스 제어의 최소 단위 분해능이다.
+% 이에 따라, 결정된 행동 $a_t$가 증가할수록 할당되는 실제 슬라이스 길이는 $1\,\text{ms}$에서 $17\,\text{ms}$까지 이산적 레더(Discrete Ladder) 구조로 단조 증가하게 된다.
+% 예컨대 가장 짧은 슬라이스인 $a_t = 1$은 깨어남 지연 시간(Wake-up Latency)에 극도로 민감한 인터랙티브 Task에 자원을 즉각 선점 투입하기에 적합하며, 가장 긴 슬라이스인 $a_t = K$는 불필요한 문맥 교환(Context Switch) 비용을 억제하여 연산 집약적 워크로드의 CPU 캐시 보존 및 처리량(Throughput)을 보존하는 데 최적화된다.
+%
+%본 프레임워크의 온디바이스 Q-network는 수집된 상태 $s_t$에 대하여 정책 가치 $\{Q_\theta(s_t, a)\}_{a \in \mathcal{A}}$를 평가하고 그리디(Greedy) 정책에 의해 최종 행동 $a_t$를 도출한다:
+%\begin{equation}
+%    a_t = \arg\max_{a \in \mathcal{A}} Q_\theta(s_t, a)
+%\end{equation}
+%유저 데몬에서 결정된 $a_t$는 eBPF Map 내의 \texttt{Policy Table}에 기록되며, 커널 스케줄러는 스케줄 critical path 상에서 해당 테이블을 $O(1)$의 비용으로 룩업하여 Task에 세팅한다.
+%
+Given the collected state $s_t$, the on-device Contextual Bandit Policy Network in our framework
+evaluates the action values $\{Q_\theta(s_t, a)\}_{a \in \mathcal{A}}$ and
+derives the final action $a_t$ under a greedy policy:
+\begin{equation}
+    a_t = \arg\max_{a \in \mathcal{A}} Q_\theta(s_t, a).
+\end{equation}
+The action $a_t$, determined in the user-space daemon, is written to the
+\texttt{Policy Table} in an eBPF map; on the scheduling critical path, the
+kernel scheduler looks up this table at $O(1)$ cost and applies the
+resulting slice to the task.
+
+\paragraph{\textbf{Reward Function.}}
+%보상 함수는 본 연구의 최종 목표인 안드로이드 사용자 경험(UX) 최적화와 서비스 품질(QoS) 보장을 시스템 내부의 수학적 지표로 정량화하는 핵심 메커니즘이다.
+%강화학습 에이전트는 장기적인 기대 누적 할인 보상
+%$\mathbb{E}\!\left[\sum_{t=0}^{\infty}\gamma^{t} r_t\right]$
+%를 극대화하도록 학습하며, 각 transition의 보상 $r_t$는 task가 sleep에서 깨어나 다시 sleep으로 들어가는 생애주기인 episode마다 부여된다. 
+%episode $e$의 보상은 두 latency에 대한 단조 감소(monotonically decreasing) penalty로 정의한다.
+%$L_{\mathrm{req}}$는 task의 request latency, $L_{\mathrm{wake}}$는 wake-up latency를 의미한다.
+
+The reward function is the core mechanism that quantifies our ultimate
+goals---optimizing the Android user experience (UX) and enhancing
+quality of service (QoS)---as mathematical metrics internal to the system.
+The reinforcement-learning agent is trained to maximize the expected reward for each scheduling episode, where an episode corresponds to the life cycle of a task from waking up until it returns to sleep. The reward $r^{(e)}$
+ is computed at the end of each episode. The reward of episode $e$ is defined as a monotonically
+decreasing penalty over the two latencies, where $L_{\mathrm{req}}$ denotes
+the request latency of the task and $L_{\mathrm{wake}}$ denotes its wake-up
+latency.
+
+\begin{equation}
+    \mathcal{P}^{(e)}
+    =
+    w_{\mathrm{req}}\,L_{\mathrm{req}}^{(e)}
+    + w_{\mathrm{wake}}\,L_{\mathrm{wake}}^{(e)},
+    \qquad
+    w_{\mathrm{req}}, w_{\mathrm{wake}} > 0,
+\end{equation}
+\begin{equation}
+    r^{(e)}
+    =
+    \mathcal{Q}\!\left(L_{\mathrm{req}}^{(e)}, L_{\mathrm{wake}}^{(e)}\right)
+    =
+    \frac{1}{1 + \mathcal{P}^{(e)}}.
+\end{equation}
+%즉 $L_{\mathrm{req}}$와 $L_{\mathrm{wake}}$가 감소할수록 $\mathcal{P}^{(e)}$는 줄어들고 $r_t \in (0,1]$은 증가한다.
+%
+As $L_{\mathrm{req}}$ and $L_{\mathrm{wake}}$ decrease,
+$\mathcal{P}^{(e)}$ shrinks and $r_t \in (0,1]$ increases.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure/SystemDesign.png}
+    \caption{System design of RL-SchedExt}
+    \label{fig:architecture}
+    \vspace{-1.0em}
+\end{figure}
+
+\subsection{ Architecture Overview}
+The overall architecture of RL-SchedExt comprises three logical layers:
+the Linux server, the Android user space, and the Android kernel space
+(Fig.~\ref{fig:architecture}). The role of each layer is as follows.
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+\item \textbf{Linux server layer.} Using the large volume of scheduler
+event logs collected from mobile devices, this layer runs an asynchronous reinforcement-learning pipeline to derive an effective
+time-slice allocation policy for each CPU task.
+\item \textbf{Android user-space layer.} This layer performs real-time
+on-device inference by running the lightweight multi-layer perceptron
+(MLP) model received from the server-side training server. The model updates
+the policy table maintained in an eBPF map.
+\item \textbf{Android kernel-space layer.} The kernel scheduler is built on
+the sched\_ext framework. It monitors in-kernel events in real time and
+consults the policy table constructed from the inference results. The
+policy table maps a policy index to a task time slice, and the kernel
+scheduler assigns each task's time slice based on its policy index.
+\end{itemize}
+This asynchronous, decoupled architecture insulates the kernel from
+deep-learning inference overhead while ensuring an intelligent time-slice
+control policy that adapts to task patterns.
+
+\begin{comment}
+RL-SchedExt의 전체 아키텍처는 크게 세 개의 논리적 계층인 리눅스 서버(Linux Server), 안드로이드 사용자 공간(Android User Space), 그리고 안드로이드 커널 공간(Android Kernel Space)로 구성된다(Fig.~\ref{fig:architecture}).
+각 계층의 역할은 다음과 같다. 
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+\item \textbf{리눅스 서버 계층.} 모바일 디바이스로부터 수집된 대규모 스케줄러 이벤트 로그를 바탕으로 오프라인 강화학습(Offline RL Training) 파이프라인을 실행하여, CPU Task별 최적의 타임 슬라이스(Time Slice) 할당 정책을 도출하는 역할을 수행한다.
+\item \textbf{안드로이드 사용자 공간 계층.} Offline Training Server로부터 전달받은 경량화된 다층 퍼셉트론(MLP) 기반 신경망 모델을 실행하여 실시간 온디바이스 추론(On-Device Inference)을 담당한다. 해당 모델은 eBPF Map에 구성되어 있는 Policy Table을 update한다.
+\item \textbf{안드로이드 커널 공간 계층.} 커널 스케줄러는 SchedExt 프레임워크를 기반으로 구성하였다. 해당 스케줄러는 커널 내부 이벤트를 실시간으로 모니터링하고 추론 결과를 기반으로 구성된 Policy Table을 참조한다. Policy Table은 Policy Index에 따른 Task Time Slice가 mapping되어 있으며 커널 스케줄러는 Policy Index를 바탕으로 Task의 Time Slice를 할당한다.
+\end{itemize}
+이와 같은 비동기 분리형 아키텍처는 딥러닝 추론 오버헤드로부터 커널 영역을 완벽하게 보호하는 동시에, Task 패턴에 따른 지능화된 타임 슬라이스 조절 정책을 보장한다.
+\end{comment}
+% {\color{blue}
+% Q4: I believe it would be described later in the paper. However, a reader will be curious about when (and how often) the BPF map is updated to gauge the runtime overhead of the proposed approach..
+% }
+%{\color{red}
+%비동기 분리형 아키텍처의 특성으로 인해 모바일 기기의 런타임 상태에 맞춰 모델 가중치(weight)를 업데이트하려면, 필연적으로 서버와 모바일 기기 간에 adb(Android Debug Bridge) 연결을 수동으로 수립하고 데이터 및 가중치를 동기화하며 트레이닝을 수행해야 한다는 실용적인 한계점이 존재합니다.
+%반면, 디바이스 내의 추론 데몬(Inference Daemon)은 커널 BPF 맵에 미등록된 신규 Policy Index가 30\% 발생 시 즉시 추론을 수행합니다.
+%}
+
+A practical limitation arises from the asynchronous, decoupled
+architecture: updating the model weights to match the runtime state of a
+mobile device inevitably requires manually establishing an Android Debug
+Bridge (adb) connection between the server and the device, synchronizing
+the data and weights, and then performing training. The on-device
+inference daemon, by contrast, performs inference immediately whenever the
+fraction of new policy indices not yet registered in the kernel BPF map
+reaches 30\%.
+
+\subsection{Cross-Layer Communication Interface}
+%제안하는 RL-SchedExt 아키텍처가 운영체제 커널의 실시간성 제약을 침해하지 않으면서도 인공지능 기반의 지능형 스케줄링 결정을 내리기 위해서는 계층 간의 데이터 경계 및 동작 주기 차이를 극복할 수 있는 고성능 통신 인터페이스가 필수적이다.
+%해당 아키텍처는 안드로이드 디바이스 내부의 사용자 공간과 커널 영역을 공유 메모리 방식으로 초저지연 연결하는 eBPF map과, 디바이스와 외부 학습 서버 간의 연속적 피드백 루프를 adb로 구성하여 상호 간의 유기적인 폐루프(closed-loop) 제어를 달성한다. 
+
+For the proposed RL-SchedExt architecture to make AI-driven, intelligent
+scheduling decisions without violating the real-time constraints of the OS
+kernel, a high-performance communication interface that bridges the data
+boundaries and the differing operating periods across layers is essential.
+The architecture achieves an organic closed-loop control through two
+mechanisms: eBPF maps, which provide an ultra-low-latency, shared-memory
+connection between user space and the kernel on the Android device, and an
+adb-based continuous feedback loop between the device and the external
+training server.
+
+\begin{comment}
+    
+
+\paragraph{\textbf{User-Kernel Communication via eBPF Maps}}
+안드로이드 시스템 내부의 사용자 공간과 커널 공간 사이의 고속 통신에는 eBPF maps을 활용한다. 이는 공유 메모리 방식을 통해 데이터를 전달함으로써 빈번한 시스템 콜(System Call) 발생을 원천적으로 억제하고, Context switching overhead를 획기적으로 줄여 스케줄링 결정이 시스템 성능에 미치는 부정적인 영향을 최소화한다.
+
+본 프레임워크는 eBPF Map공간 내에 다음과 같은 기능적 컴포넌트들을 역할에 따라 세분화 하여 구성하였다.
+
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+\item \textbf{RL Experience Buffer.} 
+커널 스케줄러가 탐지한 실시간 상태($\mathcal{S}$)와 실행된 Action($\mathcal{A}$) 및 측정된 레이턴시에 대한 Reward(R) 데이터를  RingBuffer 방식으로 저장하고 있다가. User Inference Daemon이나 Offline Training Server에 비동기 스트리밍.
+\item \textbf{Policy Table.} 
+Policy Table은 Inference Daemon이 결정한 Policy Index별 최적의 Task Time Slice를 update하는 테이블이다. Policy Index는 커널이 Task Time Slice를 결정하는 시점의 Task의 특성을 encoding한 6byte의 값이다. Task Time Slice값은 1 ms에서 20 ms사이의 Discrete steps 값으로 매핑되어있다. 커널 스케줄러는 Policy Index를 통해 $O(1)$로 Task Time Slice를 lookup하여 세팅한다. 해당 기법은 RL의 inference overhead를 회피하기 위해 고안되었다. 
+\end{itemize}
+
+\paragraph{\textbf{Host-Device Communication via ADB Pipeline}}
+리눅스 서버 계층과 안드로이드 모바일 기기 간의 원격 데이터 교환 및 모델 배포 파이프라인에는 Android Debug Bridge(adb) 프로토콜을 사용함으로써, 새로운 데이터 스냅샷 수집과 업데이트된 모델 전송이 지속적으로 순환(Curriculum Learning)할 수 있는 안정적인 통신 채널을 확보하였다.
+Host-Device Communication을 통해 주기적으로 송수신되는 file들은 아래와 같다.
+\end{comment}
+
+\paragraph{\textbf{User--Kernel Communication via eBPF Maps}}
+For high-speed communication between user space and kernel space within the
+Android system, we employ eBPF maps. By passing data through a shared-memory
+mechanism, this approach fundamentally suppresses frequent system calls and
+dramatically reduces context-switching overhead, thereby minimizing the
+adverse impact of scheduling decisions on system performance. Within the
+eBPF map space, our framework organizes the following functional components,
+each separated by role.
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+\item \textbf{RL Experience Buffer.} It stores, in a ring-buffer fashion,
+the real-time state ($\mathcal{S}$) detected by the kernel scheduler, the
+executed action ($\mathcal{A}$), and the reward ($R$) derived from the
+measured latency, and streams them asynchronously to the user-space
+inference daemon or the remote training server.
+\item \textbf{Policy Table.} The policy table records the learned task time
+slice for each policy index, as determined by the inference daemon. A policy
+index is a 6-byte value that encodes the characteristics of a task at the
+moment the kernel decides its time slice. Each time-slice value is mapped to
+a discrete step between 1\,ms and 20\,ms. The kernel scheduler looks up and
+sets a task's time slice in $O(1)$ time via the policy index. This scheme is
+designed to avoid the inference overhead of RL.
+\end{itemize}
+\paragraph{\textbf{Host--Device Communication via ADB Pipeline}}
+For the remote data exchange and model-deployment pipeline between the Linux
+server layer and the Android mobile device, we use the Android Debug Bridge
+(adb) protocol, securing a stable communication channel through which the
+collection of new data snapshots and the delivery of updated models can
+circulate continuously (curriculum learning). The files exchanged
+periodically over host--device communication are as follows.
+
+\begin{comment}
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+    \item \textbf{RL Inference Experience Snapshot.}
+    eBPF Map의 RL Experience Buffer에 기록된 $(\mathcal{S}, \mathcal{A}, \mathcal{R})$ snapshot data이다. 
+    Android User space에서의 RL inference 동작시에는 RL Experience Buffer를 바로 접근하여 inference 진행하며, Linux Server 계층의 RL training시에는 snapshot binary를 전달해줘야한다. 해당 파일은 \texttt{adb pull}로 Offline Training Server에 전달, 누적된다.  
+
+    \item \textbf{Optimized Policy Weights.}
+    Offline Training Server에서 Q-network를 재학습한 뒤 TensorFlow Lite로 변환된 Trained Model Weights 파일이다.
+    \texttt{adb push}로 Android User Space layer에 전송되면, RL Inference daemon이 이를 로드하여 Task Time Slice에 대한 on-device Q-value 추론에 사용한다.
+\end{itemize}
+\end{comment}
+
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+    \item \textbf{RL Inference Experience Snapshot.}
+    This is the $(\mathcal{S}, \mathcal{A}, \mathcal{R})$ snapshot data
+    recorded in the RL experience buffer of the eBPF map. During RL
+    inference in the Android user space, the inference daemon accesses the
+    RL experience buffer directly; for RL training in the Linux server
+    layer, however, the snapshot binary must be transferred. The file is
+    pulled to the remote training server via \texttt{adb pull} and
+    accumulated there.
+    \item \textbf{Optimized Policy Weights.}
+    This is the trained model-weights file, retrained as a Contextual Bandit Policy Network on the
+    remote training server and then converted to TensorFlow Lite. Once
+    pushed to the Android user-space layer via \texttt{adb push}, the RL
+    inference daemon loads it and uses it for on-device policy inference
+    over task time slices.
+\end{itemize}
+
+\section{Implementations}
+The implementation of RL-SchedExt operates in a decoupled architecture, split into global policy optimization via a server-side training pipeline (Phase I) and standalone, real-time inference and execution on the mobile device (Phase II).
+\begin{figure}[t] % ❶ 별표(*)가 없는 1단폭 일반 figure 환경 사용
+  \centering
+  
+  % --- [좌측 그림 (a)] ---
+  \begin{subfigure}[b]{0.49\columnwidth} % ❷ 1단폭의 49% 공간 할당
+    \centering
+    \includegraphics[width=\linewidth]{Figure/training_inference_implement1.png}%
+    \subcaption{Phase I:Asynchronous \\Training} % 개별 서브 캡션 (필요 없으면 주석 처리 가능)
+    \label{fig:implement1}
+  \end{subfigure}% ❸ 핵심: 이 닫는 중괄호 바로 뒤에 퍼센트(%)를 붙여서 줄바꿈 공백을 제거해야 밀리지 않습니다!
+  \hspace{-0.05cm} % �� 양옆 그래프 사이를 딱 0.2cm만 띄웁니다.  % --- [우측 그림 (b)] ---
+  \begin{subfigure}[b]{0.49\columnwidth} % ❹ 1단폭의 49% 공간 할당
+    \centering
+    \includegraphics[width=\linewidth]{Figure/training_inference_implement2.png}%
+    \subcaption{Phase II:On-device Inference}
+    \label{fig:implement2}
+  \end{subfigure}
+  
+  % 부모 공통 캡션
+  \caption{System implementation details. (a) Workflow of the asynchronous RL training pipeline on the Linux server, and (b) architecture of the on-device inference daemon in Android user space.}
+  \label{fig:system-implementation}
+\end{figure}
+% {\color{blue}
+% I think Sections 2 and 3 should be re-organized. It gives the impression that the device should already communicate with the training server. It would be better to organize into two parts: 1) offline training phase and 2) on-line inference phase. Both text and diagrams should be updated accordingly.
+% }
+
+
+\begin{comment}
+
+\subsection{Phase I: eBPF-driven Kernel Snapshot Collection and Server RL Training}
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure/ExperienceCollectionWorkflow.png}
+    \caption{Workflow of State, Action, and Reward (SAR) collection via SchedExt event hooks in the kernel space.}
+    \label{fig:workflow}
+\end{figure}
+본 프레임워크는 SchedExt의 오퍼레이션 콜백(Operation Callback)을 기반으로 커널 공간의 태스크 생명주기 이벤트(Lifecycle Event)를 추적하여 상태, 행동, 보상(SAR) 스냅샷을 정밀 수집합니다. 구체적인 데이터 수집 및 정책 주입 메커니즘은 다음과 같습니다(Fig.~\ref{fig:workflow})
+% {\color{blue}
+% is this ops.select\_cpu()?
+% }
+{\color{red}
+//TBD
+}
+\paragraph{\textbf{\texttt{SCX\_EVENT\_WAKING}}} 태스크가 Sleep에서 Runnable로 전이되는 시점으로, 깨어남(Wakeup) 및 요청(Request) 지연 시간 측정을 개시합니다. 
+% {\color{blue}I wonder why the decision is made at every wake-up not every enqueue. Maybe, enqueue will be the right place since the system state could change in between.
+% }
+\paragraph{\textbf{\texttt{SCX\_EVENT\_ENQUEUE}}}
+태스크가 큐에 삽입되는 시점 (\texttt{ops.enqueue()})에 17차원 상태 벡터($S$)를 관측합니다. 수집된 상태는 6바이트 Policy Index로 인코딩되어(step \ding{182}) BPF Map의 Policy Table을 룩업하는 키로 활용되며(step \ding{183},\ding{184} in Fig.~\ref{fig:workflow}), 미등록 인덱스인 경우 지정된 Default 타임 슬라이스를 할당한 후 로컬 큐(Local DSQ)로 인양(ops.dispatch)합니다(step \ding{185} in Fig.~\ref{fig:workflow}).
+{\color{blue}
+What if the map is not yet populated for the observed experience set? Should we wait for the inference? Or just go with some default slice?}
+
+\paragraph{\textbf{\texttt{SCX\_EVENT\_RUNNING}}} 태스크가 Runnable 상태에서 Running 상태로 전환 될 때의 시점으로(\texttt{ops.simple\_running()}), 빈번한 상태 전이 간섭을 배제하기 위해 최초 진입 시점에 한해 Wakeup 지연 측정을 종료하고 보상($R$) 산정을 위해 BPF 맵에 기록합니다(step \ding{186} in Fig.~\ref{fig:workflow}).
+
+\paragraph{\textbf{\texttt{SCX\_EVENT\_STOPPING, SCX\_EVENT\_DEQUEUE}}} 태스크가 CPU 점유를 해제하는 시점(\texttt{ops.simple\_stopping()})입니다. 타 코어로의 문맥 교환 오염을 차단하고자 종료 원인이 Sleep인 경우에만 최종 Request 지연 시간을 확정하며, 조립된 최종 SAR 스냅샷은 RL Experience Buffer 링버퍼에 비동기 누적됩니다(step \ding{187} in Fig.~\ref{fig:workflow}).
+
+
+    
+\end{comment}
+\subsection{Phase I: eBPF-driven Kernel Snapshot Collection and Server RL Training}
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure/ExperienceCollectionWorkflow.png}
+    \caption{Workflow of State, Action, and Reward (SAR) collection via SchedExt event hooks in the kernel space.}
+    \label{fig:workflow}
+\end{figure}
+
+Built on SchedExt callbacks, RL-SchedExt asynchronously collects state, action, and reward (SAR) snapshots from kernel events and optimizes scheduling policies on a remote server. The pipeline first performs safe exploration using TPSB, then trains a Contextual Bandit Policy Network by imitation learning, and finally deploys the learned policy through a confidence-based Transition Gate (Fig.~\ref{fig:workflow})
+% {\color{blue}
+% is this ops.select\_cpu()?
+% }
+
+\paragraph{\textbf{eBPF-driven Kernel Snapshot Collection}}
+\begin{itemize}[leftmargin=\parindent,labelindent=0pt,itemsep=0pt]
+\item \textbf{\texttt{SCX\_EVENT\_WAKING}} The point at which a task
+transitions from sleep to runnable; it starts the measurement of wake-up
+and request latency.
+\item \textbf{\texttt{SCX\_EVENT\_ENQUEUE}} At the point a task is inserted into the queue (\texttt{ops.enqueue()}), the
+17-dimensional state vector ($S$) is observed. The collected state is
+encoded into a 6-byte policy index (step \ding{182}) and used as the key to
+look up the policy table in the BPF map (steps \ding{183}, \ding{184} in
+Fig.~\ref{fig:workflow}); for an unregistered index, a designated default
+time slice is assigned and the task is dispatched to the local queue (local
+DSQ) via \texttt{ops.dispatch()} (step \ding{185} in Fig.~\ref{fig:workflow}).
+\item \textbf{\texttt{SCX\_EVENT\_RUNNING}} The point at which a task
+transitions from runnable to running (\texttt{ops.simple\_running()}). To
+exclude interference from frequent state transitions, wake-up latency
+measurement is terminated only on the first entry, and the value is written
+to the BPF map for reward ($R$) computation (step \ding{186} in
+Fig.~\ref{fig:workflow}).
+\item \textbf{\texttt{SCX\_EVENT\_STOPPING, SCX\_EVENT\_DEQUEUE}} The
+point at which a task releases the CPU (\texttt{ops.simple\_stopping()}). To
+prevent context-switch contamination from migration to another core, the
+final request latency is finalized only when the cause of termination is
+sleep, and the assembled final SAR snapshot is asynchronously accumulated
+in the RL experience buffer ring buffer (step \ding{187} in
+Fig.~\ref{fig:workflow}).
+\end{itemize}
+% {\color{blue}
+% I have only basic knowledge of RL training. Bear this in mind: the paper needs to distinguish between well-known designs and new proposals. That will help in reviewing the paper's contribution.
+% }
+
+\paragraph{\textbf{TPSB Update \& Architecture}}
+ During the exploration phase, RL-SchedExt employs the proposed Tiered Persistent Scheduler Bandit (TPSB), a rule-based multi-armed bandit designed for safe policy exploration on mobile devices. For each policy index, TPSB maintains cost statistics over candidate time-slice actions and progressively identifies the action with the lowest long-term cost. Once sufficient observations have been accumulated, exploration terminates and the selected action is fixed in the policy table. The resulting policy table ($\pi_{tpsb}$) serves as the teacher policy for the subsequent Contextual Bandit Policy Network. (Algorithm~\ref{alg:tpsb-policy-map}) summarizes the TPSB update procedure.
+ 
+\begin{algorithm}[h]
+\caption{TPSB Policy Table Generation}
+\label{alg:tpsb-policy-map}
+\begin{algorithmic}[1]
+\Require
+  $\mathcal{T}$: Set of SAR samples extracted from snapshots $\{(l_{req}, l_{wake}, p, a)_i\}_{i=1}^{|\mathcal{T}|}$ \\
+  $M_{cost}, M_{adv}$: Cost and advantage state matrices for policy $p$ and action $a$ \\
+  $\tau_{req}, \tau_{wake}$: Target request and wakeup latencies \\
+  $w_{req}, w_{wake}$: Cost weights \\
+  $\alpha \in (0, 1)$: EWMA smoothing factor
+\Ensure
+  Updated matrices $M_{cost}, M_{adv}$ and TPSB policy table $\pi_{tpsb}$
+
+\State \textbf{// 1. Calculate Baseline Cost ($\mu_{base}$)}
+\State $C_{total} \leftarrow 0$
+\For{$(l_{req}, l_{wake}, p, a) \in \mathcal{T}$}
+    \State $C_{total} \leftarrow C_{total} + w_{req}\log(1+l_{req}) + w_{wake}\log(1+l_{wake})$
+\EndFor
+\State $\mu_{base} \leftarrow \frac{C_{total}}{|\mathcal{T}|}$
+
+\State \textbf{// 2. Update Status Matrices via EWMA}
+\For{$(l_{req}, l_{wake}, p, a) \in \mathcal{T}$}
+    \State $c \leftarrow w_{req}\log(1+l_{req}) + w_{wake}\log(1+l_{wake})$ 
+    \State $\rho \leftarrow w_{req} \max(0, l_{req} - \tau_{req}) + w_{wake} \max(0, l_{wake} - \tau_{wake})$
+    \State $adv \leftarrow \mu_{base} - c - \rho$
+    
+    \State $M_{cost}(p, a) \leftarrow (1-\alpha) M_{cost}(p, a) + \alpha c$ 
+    \State $M_{adv}(p, a) \leftarrow (1-\alpha) M_{adv}(p, a) + \alpha adv$ 
+\EndFor
+
+\State \textbf{// 3. Construct Policy Table}
+\For{$p \in \mathcal{P}$}
+    \State $\pi_{tpsb}[p] \leftarrow \arg\min_{a \in \mathcal{A}} M_{cost}(p, a)$
+\EndFor
+
+\State \Return $M_{cost}, M_{adv}, \pi_{tpsb}$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{\textbf{Delayed Contextual Model Shadowing \& Architecture}} 
+Our system adopts an asynchronous knowledge distillation architecture that utilizes TPSB as the teacher model and a Contextual Bandit Policy Network as the student model. While the tabular teacher model is constrained by its inability to handle unseen indices or exploit feature similarities, the Contextual Bandit Policy Network compensates for these limitations by enabling immediate generalization inference based on state similarities. To realize this design, our network architecture comprises a 17-dimensional continuous state vector branch and a discrete field embedding branch. These two branches are concatenated and processed through a multi-layer perceptron (MLP) with two 128-dimensional hidden layers, ultimately outputting predicted action values for each of the 20 discrete time-slice actions.
+
+\paragraph{\textbf{Transition Gate: Confidence \& Global Evaluation}}
+Upon completing model training, a progressive handover of deployment authority from TPSB to the neural network model is performed. The Transition Gate delegates authority only for a specific index when its accumulated data is sufficient and the action-value margin between the top actions is clear; otherwise, indices below the confidence threshold maintain the $\pi_{tpsb}$ safety net. At the end of each round, the system evaluates the device's global $p99$ latency and the model's control coverage. If the model satisfies the target latency and the coverage exceeds a predefined threshold, the pipeline terminates TPSB-centered exploration and switches to the Full Inference Mode to deploy the Contextual Bandit Network policy.
+
+\begin{comment}
+\subsection{Phase II: On-Device Snapshot Parsing and Daemon-level RL Inference}
+서버에서 학습이 완료된 Contextual Q-network는 경량화된 On/-device inference를 위해 TensorFlow Lite (TFLite) 포맷(.tflite)으로 변환된다. 변환된 모델 가중치 파일은 안드로이드 디바이스로 전송되어, OS의 유저 스페이스(Userspace)에서 백그라운드 서비스 형태로 상시 동작하는 RL Inference Daemon에 주기적으로 업데이트된다.
+
+RL Inference Daemon의 구체적인 파이프라인의 동작 흐름은 다음과 같다. RL Inference Daemon은 백그라운드에서 주기적으로, 혹은 새로운 BPF Policy Index가 시스템에 유입될 때마다 디바이스의 현재 런타임 상태(CPU 부하, 스레드 특성, 주변 Interference 등)를 읽어 들인다. 수집된 데이터는 모델이 요구하는 17여 차원의 연속형 텐서 및 이산형 임베딩 텐서 규격으로 전처리된다. 조립된 입력을 바탕으로 데몬 내부의 TFLite 엔진이 순방향 전파(Forward pass)를 수행하면, 20개의 Time slice action 각각에 대한 예상 Q-value 배열이 출력된다.
+
+% {\color{blue}
+% What is the key for the map lookup? state vector? If so, the populated map must be huge, right?
+% }
+% {\color{teal}
+% RL training이 안정화 되는 수준의 round는 800회 정도로 800회 정도 반복했을 때 중복을 제거하고 누적한 Policy Index의 개수는 3000개 수준으로 1MB이하의 파일정도 수준입니다.
+% }
+데몬은 추론된 결과 중 가장 높은 Q-value를 보장하는 최적의 Action을 선택($\arg\max$)한 뒤, eBPF map의 Policy Table 해당 Policy Index 값에 Task Slice를 update한다.
+
+이러한 Userspace-Kernel 분리 아키텍처를 통해, 커널 스케줄러의 실시간성을 확보하고 RL Inference overhead를 상쇄한다. 커널 스케줄러는 매 Task가 Wakeup하여 실행될 때마다, RL Inference Daemon이 미리 갱신해둔 eBPF Policy Table을 $\mathcal{O}(1)$ 시간 복잡도로 단순 조회(Lookup)하여 Time slice를 할당하기만 하면 된다. 
+
+    
+\end{comment}
+\subsection{Phase II: On-Device Snapshot Parsing and Daemon-level RL Inference}
+The Contextual Bandit Policy Network, once trained on the server, is converted to the
+TensorFlow Lite (TFLite) format (\texttt{.tflite}) for lightweight on-device
+inference. The converted model-weights file is transferred to the Android
+device and periodically updated into the RL inference daemon, which runs
+continuously as a background service in the OS user space.
+The pipeline of the RL inference daemon operates as follows. Periodically in
+the background---or whenever a new BPF policy index enters the system---the
+daemon reads the current runtime state of the device (CPU load, thread
+characteristics, ambient interference, and so on). The collected data is
+preprocessed into the roughly 17-dimensional continuous tensor and the
+discrete embedding tensor required by the model. Given the assembled input,
+the daemon's internal TFLite engine performs a forward pass and outputs an
+array of expected action values, one for each of the 20 time-slice actions.
+% {\color{blue}
+% What is the key for the map lookup? state vector? If so, the populated map must be huge, right?
+% }
+% {\color{teal}
+% RL training이 안정화 되는 수준의 round는 800회 정도로 800회 정도 반복했을 때 중복을 제거하고 누적한 Policy Index의 개수는 3000개 수준으로 1MB이하의 파일정도 수준입니다.
+% }
+The daemon selects the learned action with the highest action value
+($\arg\max$) and updates the task slice at the corresponding policy-index
+entry of the policy table in the eBPF map. Through this user-space--kernel
+separation architecture, we preserve the real-time behavior of the kernel
+scheduler while offsetting the RL inference overhead. Each time a task wakes
+up and runs, the kernel scheduler need only perform a simple $\mathcal{O}(1)$
+lookup into the eBPF policy table that the RL inference daemon has updated in
+advance, and assign the time slice accordingly.

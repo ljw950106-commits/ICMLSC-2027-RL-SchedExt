@@ -1,0 +1,23 @@
+%%
+%% The abstract is a short summary of the work to be presented in the
+%% article.
+\begin{abstract}
+
+%현대 안드로이드 운영체제는 사용자 상호작용, 고해상도 미디어 처리, 백그라운드 서비스 등 성격이 다른 수많은 태스크가 CPU 자원을 두고 경쟁하는 복잡한 환경에 놓여 있습니다. 리눅스 기반 스케줄러인 CFS는 정적 타임 슬라이스 할당 방식의
+%한계로 인하여 모바일 워크로드에 유연하게 대응하지 못하며, 
+%응답성과 처리량 사이의 구조적인 트레이드오프 문제를 해결하지 못합니다. 
+%정적 고정 타임 슬라이스 체제하에서는 실시간 사용자 경험을 결정하는 깨어남 지연 
+%시간과 작업 처리량을 나타내는 요청 지연 시간을 동시에 개선하는 것이 매우 
+%어렵다. 
+%본 논문에서는 이러한 한계를 극복하기 위해 eBPF 기반의 SchedExt 프레임워크와 강화학습을 결합한 비동기 온디바이스 스케줄링 아키텍처인 RL-SchedExt를 
+%제안합니다. 제안하는 프레임워크는 유저 공간에서 머신러닝 연산을 처리하고 커널 공간에서는 단순 룩업을 수행하며, 이 둘을 ebpf로
+%연결하는 분리형 구조를 갖는다. 무거운 머신러닝 연산을 ebpf를 통해
+%사용자 영역으로 분리하여, 커널 스케쥴러의 실시간성을 
+%머신러닝의 inference overhead로
+%부터 보호한다. 실장환경 (구글 픽셀 9 프로 XL)에서 
+%평가한 결과, RL-SchedExt는 자원 경합이 극심한 상황에서도 표준 CFS 스케줄러 대비 꼬리 깨어남 지연 시간을 약 62\% 절감하고 요청 지연 시간을 약 35\% 단축하였다.
+
+
+ We present RL-SchedExt, an asynchronous on-device scheduling architecture that couples an eBPF-based sched\_ext framework with reinforcement learning. RL-SchedExt adopts a decoupled design: it performs machine-learning computation in user space, executes only lightweight lookups in kernel space, and bridges the two through eBPF. By offloading heavy machine-learning computation to user space, this design shields the real-time behavior of the kernel scheduler from machine-learning inference overhead. Evaluated on a production device (Google Pixel 9 Pro XL), RL-SchedExt reduces tail wake-up latency by approximately 62\% and request latency by approximately 35\% relative to the stock CFS scheduler, even under severe resource contention.
+
+\end{abstract}
