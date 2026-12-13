@@ -2,8 +2,7 @@
 \subsection{CFS }
 Modern Android systems execute heterogeneous workloads, including interactive applications, multimedia processing, and background services, all competing for CPU resources. The Linux Completely Fair Scheduler (CFS), which relies on static time-slice allocation, cannot adapt to rapidly changing workload characteristics and therefore faces an inherent trade-off between responsiveness and throughput: shorter slices improve responsiveness at the cost of increased scheduling overhead, whereas longer slices improve throughput but delay interactive tasks\cite{shabtai2009googleandroidstateoftheartreview}.
 
-We conducted a simple experiment to characterize the limitations of the CFS scheduler. On an Android device (Pixel 9 Pro XL), we used Schbench~\cite{schbench} to compare CFS slices of 3 ms and 24 ms\,(Fig.~\ref{fig:latency_results}). 
-To illustrate this trade-off, we evaluated CFS using Schbench [1] on a Pixel 9 Pro XL with two time-slice configurations (3 ms and 24 ms), under configurable Android-like workloads. We report wake-up latency, which reflects scheduling responsiveness, and request latency, which captures end-to-end processing efficiency\cite{lim2021loadbalancingimprovinguserresponsiveness}~\cite{10.1145/3694715.3695973}.
+To characterize this trade-off, we evaluated CFS using Schbench~\cite{schbench} on a Pixel 9 Pro XL with two time-slice configurations (3 ms and 24 ms) under configurable Android-like workloads (Fig.~\ref{fig:latency_results}). We report wake-up latency, which reflects scheduling responsiveness, and request latency, which captures end-to-end processing efficiency\cite{lim2021loadbalancingimprovinguserresponsiveness}~\cite{10.1145/3694715.3695973}.
 
 
 % {\color{blue}
