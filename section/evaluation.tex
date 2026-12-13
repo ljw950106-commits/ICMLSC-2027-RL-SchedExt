@@ -97,9 +97,18 @@ Fig.~\ref{fig:tpsb-eval-p99} shows the progress of the asynchronous training pip
   \resizebox{0.98\linewidth}{!}{%
     \input{plot/cfs_schbench_sweep_legend.tex}%
   }
-  \caption{Request Latency under varying number of threads}
+  \caption{Wake-up and request latency under varying worker-thread counts}
   \label{fig:schbench-sweep}
 \end{figure}
 
 \subsubsection{Scalability and Latency under Concurrency Stress}
 Fig.~\ref{fig:schbench-sweep} compares 8--32 worker threads. RL-SchedExt reduces median wake-up and request latency at every tested load. At eight threads, wake-up p99 decreases from 2.37 to 0.74\,ms relative to CFS with 3\,ms slices. At 32 threads, request p99 decreases from 2355.20 to 1796.10\,ms (23.7\%) relative to CFS with 24\,ms slices; wake-up p99 is comparable to CFS with 3\,ms slices (67.97 vs.\ 67.71\,ms). These results show that adaptive slicing improves request latency under high contention, although the wake-up tail advantage diminishes at higher loads.
+
+At 16 worker threads, wake-up p50 decreases from 12.69\,ms with CFS (24\,ms) to 0.67\,ms, a 94.7\% reduction. Request p50 falls from 321.02 to 206.08\,ms under the same configuration. At 24 threads, however, wake-up p99 is 56.00\,ms, compared with 50.75\,ms for CFS (3\,ms). A reduction in median latency therefore does not imply a corresponding improvement in tail latency.
+
+Request p99 improves relative to both CFS configurations at all four worker counts. The largest reduction relative to the lower-latency CFS configuration occurs at 16 threads, from 1435.65 to 781.31\,ms (45.6\%). At 32 threads, request p50 also decreases from 1075.20 to 762.88\,ms (29.0\%) relative to CFS with 24\,ms slices. The observed reductions concern latency rather than a direct measurement of CPU throughput.
+
+\subsubsection{Discussion}
+A neural prediction can be reused for subsequent occurrences of the same policy index, so the inference frequency need not match the scheduling event frequency. This also introduces a trade-off: a policy entry may remain unchanged while the workload evolves, and a previously unregistered index uses a default slice until a corresponding entry is available. The 30\% trigger controls when new indices prompt inference, rather than requiring an inference operation at every enqueue event. Server-side retraining remains separate from this on-device update process.
+
+The experiments characterize the latency response to worker-thread contention on a fixed-frequency Android platform. They do not isolate the contribution of the neural student from that of the tabular teacher, nor do they quantify daemon resource consumption. Evaluating these factors under dynamic frequency scaling and previously unseen workload mixes would help characterize the deployment cost and policy generalization.
